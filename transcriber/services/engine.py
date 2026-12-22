@@ -105,17 +105,23 @@ def _gpu_name() -> str | None:
     return output.splitlines()[0] if output else None
 
 
-def _has_video(path: Path) -> bool | None:
-    try:
-        import av
+# Formats that hold the media themselves. A playlist (HLS, DASH, concat) named clip.mp4
+# would make the decoder open other files and hosts.
+MEDIA_FORMATS = (
+    "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,flv,asf,mpegts,mpeg,mpegvideo,ogg,"
+    "mp3,aac,wav,w64,flac,aiff,amr,caf,ac3,eac3"
+)
 
-        with av.open(str(path)) as container:
-            return any(
-                not stream.disposition & stream.disposition.attached_pic
-                for stream in container.streams.video
-            )
-    except Exception:
-        return None
+
+def _has_video(path: Path) -> bool:
+    """Open the file before the engine does, so that anything but plain media is refused."""
+    import av
+
+    with av.open(str(path), options={"format_whitelist": MEDIA_FORMATS}) as container:
+        return any(
+            not stream.disposition & stream.disposition.attached_pic
+            for stream in container.streams.video
+        )
 
 
 class Engine:
@@ -205,7 +211,7 @@ class FasterWhisperEngine(Engine):
         return {
             "language": info.language,
             "duration": info.duration,
-            "kind": None if kind is None else ("video" if kind else "audio"),
+            "kind": "video" if kind else "audio",
             "segments": result,
         }
 
@@ -235,6 +241,7 @@ class OpenAIWhisperEngine(Engine):
         import whisper  # noqa: F401
         from faster_whisper.audio import decode_audio
 
+        kind = _has_video(path)
         # Decoding here avoids requiring an ffmpeg executable.
         audio = decode_audio(str(path), sampling_rate=16000)
         module = sys.modules["whisper.transcribe"]
@@ -265,11 +272,10 @@ class OpenAIWhisperEngine(Engine):
             )
         finally:
             module.tqdm = original
-        kind = _has_video(path)
         return {
             "language": result.get("language"),
             "duration": len(audio) / 16000,
-            "kind": None if kind is None else ("video" if kind else "audio"),
+            "kind": "video" if kind else "audio",
             "segments": [
                 {
                     "start": s["start"],

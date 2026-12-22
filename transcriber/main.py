@@ -50,7 +50,7 @@ def on_app_error(request: Request, exc: AppError):
 def on_http_error(request: Request, exc: HTTPException):
     status = HTTPStatus(exc.status_code)
     message = HTTP_MESSAGES.get(status, f"{status.phrase}.")
-    return error_response(request, status, status.name.lower(), message)
+    return error_response(request, status.value, status.name.lower(), message)
 
 
 def on_invalid_request(request: Request, exc: RequestValidationError):

@@ -90,3 +90,20 @@ def test_openai_engine_can_be_cancelled(fake_openai):
     with pytest.raises(Cancelled):
         engine.transcribe("x", None, "transcribe", stop)
     assert module.tqdm == "original"
+
+
+def test_a_playlist_named_as_media_is_refused_before_it_is_read(tmp_path):
+    import wave
+
+    import av
+
+    with wave.open(str(tmp_path / "other.wav"), "wb") as out:
+        out.setparams((1, 2, 16000, 0, "NONE", ""))
+        out.writeframes(b"\0\0" * 16000)
+    assert engines._has_video(tmp_path / "other.wav") is False
+    trap = tmp_path / "clip.mp4"
+    trap.write_text("ffconcat version 1.0\nfile other.wav\n")
+    with av.open(str(trap)) as container:  # the decoder alone follows it
+        assert container.format.name == "concat"
+    with pytest.raises(av.error.FFmpegError):
+        engines._has_video(trap)
