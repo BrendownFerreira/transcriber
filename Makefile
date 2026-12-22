@@ -1,24 +1,28 @@
-SHELL := /usr/bin/env bash
+PYTHON ?= python3
+BIN := .venv/bin
 
-.PHONY: install run dev lint fmt test pre-commit
+.PHONY: install run test lint fmt pre-commit
 
-install:
-	python -m venv .venv
-	. .venv/Scripts/activate && pip install -U pip && pip install -r requirements.txt
+$(BIN)/python:
+	$(PYTHON) -m venv .venv
+
+install: $(BIN)/python
+	$(BIN)/python -m pip install -e ".[dev]"
 
 run:
-	. .venv/Scripts/activate && uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-
-dev: run
-
-lint:
-	. .venv/Scripts/activate && flake8 app
-
-fmt:
-	. .venv/Scripts/activate && black app && isort app
+	$(BIN)/transcriber
 
 test:
-	. .venv/Scripts/activate && pytest
+	$(BIN)/python -m pytest
+
+lint:
+	$(BIN)/ruff check .
+	$(BIN)/ruff format --check .
+
+fmt:
+	$(BIN)/ruff check --fix .
+	$(BIN)/ruff format .
 
 pre-commit:
-	. .venv/Scripts/activate && pre-commit install && pre-commit run --all-files
+	$(BIN)/python -m pip install pre-commit
+	$(BIN)/pre-commit install

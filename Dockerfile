@@ -1,56 +1,30 @@
-# Stage 1: Builder
-FROM python:3.13-slim as builder
+FROM denoland/deno:bin AS deno
 
-# Instala dependências de compilação e git
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    git \
-    && rm -rf /var/lib/apt/lists/*
+FROM python:3.12-slim
 
-WORKDIR /app
+# "gpu" adds the CUDA libraries (see docker-compose.gpu.yml); "openai" adds openai-whisper.
+ARG EXTRAS=""
 
-# Cria ambiente virtual para isolar dependências
-RUN python -m venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    STORAGE_DIR=/data \
+    HF_HOME=/models/huggingface \
+    XDG_CACHE_HOME=/models
 
-COPY requirements.txt .
-# Instala dependências no ambiente virtual
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
-
-# Stage 2: Runtime
-FROM python:3.13-slim as runtime
-
-# Instala apenas dependências de runtime (ffmpeg)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
-
-# Cria usuário não-root para segurança
-RUN useradd -m -u 1000 appuser
+# yt-dlp needs a JavaScript runtime for some sites.
+COPY --from=deno /deno /usr/local/bin/deno
 
 WORKDIR /app
+COPY pyproject.toml README.md LICENSE ./
+COPY transcriber ./transcriber
+RUN pip install ".${EXTRAS:+[$EXTRAS]}" \
+    && useradd --create-home --uid 1000 app \
+    && mkdir -p /data /models \
+    && chown app:app /data /models
 
-# Copia ambiente virtual do estágio de build
-COPY --from=builder /opt/venv /opt/venv
-
-# Configura variáveis de ambiente
-ENV PATH="/opt/venv/bin:$PATH"
-ENV PYTHONUNBUFFERED=1
-ENV PORT=8000
-# Desativa auto-setup do ffmpeg pois já instalamos via apt
-ENV FFMPEG_AUTO_SETUP=false
-
-# Copia código da aplicação
-COPY . .
-
-# Cria diretórios de storage e ajusta permissões
-RUN mkdir -p storage/uploads storage/transcriptions && \
-    chown -R appuser:appuser /app
-
-# Muda para usuário não-root
-USER appuser
-
+USER app
+VOLUME ["/data", "/models"]
 EXPOSE 8000
-
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+CMD ["transcriber", "--host", "0.0.0.0", "--no-browser"]

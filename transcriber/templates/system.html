@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% set page = "system" %}
+{% block title %}System - Transcriber{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head"><h1>System</h1></div>
+  <div id="problem"></div>
+  <div class="system">
+    <div>
+      <section aria-labelledby="machine-title">
+        <h2 id="machine-title">This computer</h2>
+        <dl class="facts" id="facts"><dt class="skeleton"></dt><dd class="skeleton"></dd></dl>
+      </section>
+      <section aria-labelledby="models-title">
+        <h2 id="models-title">Models</h2>
+        <table class="table">
+          <thead><tr><th scope="col">Model</th><th scope="col">Size</th><th scope="col">State</th></tr></thead>
+          <tbody id="models"></tbody>
+        </table>
+        <p class="hint">A model downloads the first time a job uses it. After that it works offline.</p>
+      </section>
+      <section class="prose" aria-labelledby="api-title">
+        <h2 id="api-title">API</h2>
+        <p>Everything on these pages goes through a REST API at <code>/api/v1</code>, open to your own scripts on this computer.</p>
+        <p><a href="/docs">Read the API reference</a></p>
+      </section>
+    </div>
+    <section aria-labelledby="keys-title">
+      <h2 id="keys-title">Editor keyboard shortcuts</h2>
+      {% include "_shortcuts.html" %}
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/system.js?v={{ version }}"></script>{% endblock %}

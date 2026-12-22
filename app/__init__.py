@@ -1,1 +1,0 @@
-# Transcriber - Application Package

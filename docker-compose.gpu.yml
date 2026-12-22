@@ -1,0 +1,13 @@
+# docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+services:
+  transcriber:
+    build:
+      args:
+        EXTRAS: gpu
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

@@ -1,0 +1,205 @@
+/* The editor fills the window and the caption list scrolls. In a short window the list keeps a useful
+   height and the page scrolls too. */
+body.is-editor { height: 100dvh; overflow: hidden auto; }
+.is-editor main { min-height: 0; }
+.is-editor #job { height: 100%; }
+.is-editor .toasts { bottom: 10rem; }
+.editor {
+  height: 100%; display: grid; font-size: 0.9375rem;
+  grid-template: "head head" auto "alert alert" auto "stage list" auto "inspector list" minmax(0, 1fr) "deck deck" auto / minmax(20rem, 5fr) minmax(0, 8fr);
+}
+
+.editor-head {
+  grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem;
+  padding: 0.5rem 1rem 0.5rem 1.5rem; background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.editor-title { display: flex; align-items: center; gap: 0.25rem; min-width: 0; flex: 1; }
+.editor-title h1 { font-size: 1.125rem; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
+.editor-title .rename { flex: 1; flex-wrap: nowrap; max-width: 40rem; }
+.editor-tools { display: flex; align-items: center; gap: 0.125rem; flex: none; }
+.editor-tools .btn-quiet { padding: 0 0.625rem; }
+.editor-tools .btn-primary { margin-left: 0.5rem; }
+.narrow-only, .phone-only { display: none !important; }
+
+.save {
+  display: inline-flex; align-items: center; gap: 0.375rem; flex: none; margin-left: 0.5rem; padding: 0.25rem 0.5rem;
+  background: none; border: 0; border-radius: var(--radius); color: var(--muted); font-size: 0.875rem;
+}
+.save::before { content: ""; width: 0.5rem; height: 0.5rem; background: var(--bar-green); }
+.save[data-state="pending"]::before, .save[data-state="saving"]::before { background: var(--field-border); }
+.save[data-state="failed"] { color: var(--red); font-weight: 600; }
+.save[data-state="failed"]::before { background: var(--red); }
+.save:hover { background: var(--sunken); }
+
+.editor-alert { grid-area: alert; }
+.editor-alert .notice { border-radius: 0; padding: 0.625rem 1.5rem; }
+
+/* ---- player ---- */
+
+.stage { grid-area: stage; padding: 1rem 0 0 1.5rem; min-width: 0; }
+.screen {
+  position: relative; aspect-ratio: 16 / 9; max-height: 46dvh; width: 100%;
+  background: #000000; color: #ffffff; border-radius: 2px; overflow: hidden; container-type: size;
+}
+/* No picture: the blue screen of a set without a signal, with the caption on it. */
+.screen.no-picture { background: var(--shell); aspect-ratio: 16 / 7; }
+.screen video { width: 100%; height: 100%; display: block; }
+.no-picture video { visibility: hidden; }
+.screen-note { position: absolute; inset: 0.75rem 1rem auto; font-size: 0.875rem; color: var(--shell-muted); }
+.screen-note:empty { display: none; }
+.live-caption {
+  position: absolute; inset: auto 4% 7%; display: grid; gap: 0.25em; justify-items: center;
+  font-size: clamp(0.875rem, 5.2cqh + 0.35rem, 2rem); line-height: 1.35; font-weight: 600; text-align: center;
+}
+.no-picture .live-caption { inset: 1.5rem 4%; align-content: center; font-size: clamp(1rem, 9cqh, 1.625rem); }
+.no-picture .screen-note:not(:empty) + .live-caption { inset: auto 4% 0.5rem; }
+.live-caption span { white-space: pre-line; overflow-wrap: anywhere; padding: 0.1em 0.5em; background: rgb(0 0 0 / 0.82); }
+
+/* ---- selected caption ---- */
+
+.inspector { grid-area: inspector; min-height: 0; overflow: auto; padding: 1rem 0 1rem 1.5rem; }
+.inspector-body { display: grid; gap: 0.75rem; }
+.inspector h2 { font-size: 1rem; }
+.times { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; }
+.time { display: grid; gap: 0.25rem; }
+.time label { font-weight: 600; font-size: 0.875rem; }
+.time-row { display: flex; }
+.time-row .input { width: 6.75rem; padding: 0 0.25rem; text-align: center; border-radius: 0; position: relative; }
+.time-row .btn { border-radius: 0; font-size: 1.125rem; }
+.time-row > * + * { margin-left: -1px; }
+.time-row > :first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.time-row > :last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.time-row > :is(:hover, :focus-visible) { z-index: 1; position: relative; }
+.caption-tools { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-left: -0.625rem; }
+.caption-tools .btn { padding: 0 0.625rem; }
+.findings { display: grid; gap: 0.5rem; }
+.findings li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.625rem; }
+
+/* ---- captions ---- */
+
+.list { grid-area: list; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding-top: 1rem; }
+.scroller { flex: 1; min-height: 0; overflow-y: auto; overflow-anchor: none; padding: 0 1rem; container: list / size; scrollbar-gutter: stable; }
+.rows { position: relative; }
+.cap {
+  position: absolute; inset: 0 0 auto; display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) 9rem;
+  align-items: start; padding: 0.25rem; border-bottom: 1px solid var(--border); border-radius: var(--radius);
+}
+.cap[aria-current] { background: var(--sunken); }
+.cap.is-selected { background: var(--selected); box-shadow: inset 0 0 0 2px var(--primary); }
+.cap-time {
+  display: grid; grid-template-columns: 2.75rem 1fr; gap: 0 0.5rem; padding: 0.375rem 0.25rem; min-height: 2.5rem; text-align: start;
+  background: none; border: 0; border-radius: var(--radius); color: var(--muted); font-size: 0.8125rem; line-height: 1.35;
+}
+.cap-time:hover { color: var(--primary); background: var(--surface); }
+.cap-time b { grid-row: 1 / span 2; justify-self: start; min-width: 1.5rem; padding: 0 0.25rem; color: var(--text); font-weight: 600; text-align: center; }
+.cap[aria-current] .cap-time b { background: var(--text); color: var(--ground); border-radius: 2px; align-self: start; }
+.cap textarea {
+  display: block; width: 100%; min-height: 2.5rem; padding: 0.375rem 0.5rem; resize: none; overflow: hidden; field-sizing: content;
+  background: transparent; border: 1px solid transparent; border-radius: var(--radius); font-size: 1rem; line-height: 1.5;
+}
+.cap textarea:hover { border-color: var(--border); }
+.cap textarea:focus { background: var(--surface); border-color: var(--field-border); outline: none; }
+.cap-check { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.25rem 0 0.5rem; font-size: 0.8125rem; line-height: 1.25; font-weight: 600; }
+.cap-check .visually-hidden { position: absolute; }
+@container list (max-width: 34rem) {
+  .cap { grid-template-columns: minmax(0, 1fr) auto; }
+  .cap-time { grid-template-columns: auto auto auto; justify-content: start; min-height: 0; padding: 0.25rem; }
+  .cap-time b { grid-row: 1; }
+  .cap textarea { grid-column: 1 / -1; grid-row: 2; min-height: 2.25rem; padding: 0.125rem 0.5rem 0.25rem; }
+  .cap-check { padding-top: 0.125rem; }
+}
+.list-empty { display: grid; gap: 1rem; justify-items: start; max-width: 32rem; padding: 2rem 1.5rem; }
+
+.find { display: grid; gap: 0.5rem; margin: 0 1.5rem 0.75rem 1rem; padding: 0.75rem; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+.find-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.find-row .input { flex: 1 1 9rem; width: auto; }
+.find-row .check { white-space: nowrap; }
+.find-result { min-height: 1.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find-result mark { background: var(--bar-yellow); color: var(--bar-ink); }
+
+/* ---- transport and ribbon ---- */
+
+.deck { grid-area: deck; padding: 0.5rem 1.5rem 0.625rem; background: var(--surface); border-top: 1px solid var(--border); min-width: 0; }
+.deck-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1.5rem; margin-bottom: 0.5rem; }
+.transport { display: flex; align-items: center; gap: 0.25rem; }
+.clock { margin: 0 0.75rem; white-space: nowrap; }
+.clock strong { display: inline-block; min-width: 5.25rem; font-size: 1.125rem; }
+.transport .input { width: auto; }
+.counts { display: flex; flex-wrap: wrap; gap: 0 0.25rem; }
+.count { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0 0.5rem; font-weight: 400; }
+.count b { font-weight: 700; }
+.deck .ribbon { height: 4.75rem; cursor: pointer; touch-action: pan-y; }
+.deck .ribbon canvas { background: linear-gradient(var(--sunken), var(--sunken)) no-repeat 0 0 / 100% calc(100% - 18px); }
+.deck .ribbon-head { bottom: 18px; }
+
+#shortcuts-dialog { width: min(38rem, calc(100vw - 2rem)); }
+.numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; align-items: end; }
+
+@media (min-width: 62rem) and (max-height: 48rem) { .screen { max-height: 38dvh; } }
+@media (max-width: 80rem) {
+  .editor-tools .btn-quiet:not(.btn-icon) span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+}
+@media (max-width: 62rem) {
+  .editor { grid-template: "head" auto "alert" auto "stage" auto "deck" auto "list" 1fr "inspector" auto / minmax(0, 1fr); }
+  .editor-head { padding: 0.375rem 0.75rem; }
+  .stage { padding: 0; }
+  .screen { border-radius: 0; max-height: 24dvh; }
+  .screen.no-picture { aspect-ratio: auto; height: 7.5rem; }
+  .list { padding-top: 0.5rem; min-height: auto; }
+  .scroller { padding: 0 0.5rem; min-height: 10rem; }
+  .find { margin: 0 0.75rem 0.5rem; }
+  .deck { padding: 0.25rem 0.75rem 0.375rem; border-bottom: 1px solid var(--border); }
+  .deck-row { margin-bottom: 0.25rem; }
+  .deck .ribbon { height: 3.5rem; }
+  .inspector { padding: 0.5rem 0.75rem; background: var(--surface); border-top: 1px solid var(--border); min-height: auto; overflow: visible; }
+  .inspector h2 { display: none; }
+  .inspector-body { gap: 0.375rem; }
+  .findings li { font-size: 0.875rem; }
+}
+@media (max-width: 40rem) {
+  .editor-head { flex-wrap: wrap; gap: 0; }
+  .editor-title { flex-basis: 100%; }
+  .editor-title .rename { flex-wrap: wrap; padding: 0.25rem 0; }
+  .editor-title .rename .input { flex: 1 1 8rem; width: auto; }
+  .editor-title:has(.rename) > button { display: none; }
+  .editor-tools { width: 100%; }
+  .editor-tools [data-cmd="shift"], .editor-tools > [data-cmd="reflow"] { display: none; }
+  .menu .narrow-only { display: flex !important; }
+  .editor-tools .btn-quiet { min-width: var(--control); }
+  .editor-tools .btn-primary { margin-left: auto; }
+  .clock { margin: 0 0.25rem; }
+  .clock .hint, #count-ok { display: none; }
+  .transport { width: 100%; }
+  .transport .input { margin-left: auto; }
+  .counts { width: 100%; justify-content: space-between; }
+  .counts { flex-wrap: nowrap; }
+  .count { padding: 0; font-size: 0.8125rem; }
+  .phone-only { display: inline-flex !important; }
+  .find-row .input { flex-basis: 6rem; }
+  .find-row .check { order: 1; flex-basis: 100%; }
+  .find-row .btn { padding: 0 0.625rem; }
+  .times { gap: 0.375rem; flex-wrap: nowrap; }
+  .time { flex: 1; min-width: 0; }
+  .time label { position: absolute; clip-path: inset(50%); }
+  .time-row .input { width: 0; flex: 1; }
+  .inspector:not(.is-open) :is([data-cmd$="-earlier"], [data-cmd$="-later"]) { display: none; }
+  .findings { order: -1; }
+  .inspector:not(.is-open) .findings { display: none; }
+  .inspector.is-open .times { flex-wrap: wrap; }
+  .inspector.is-open .time { flex-basis: calc(100% - 4rem); }
+  .inspector.is-open .time:first-child { flex-basis: 100%; }
+  .time-row .input { border-radius: var(--radius) 0 0 var(--radius); }
+  .time-row [data-cmd="set-start"] { order: -1; border-radius: var(--radius) 0 0 var(--radius); }
+  .time-row #start { border-radius: 0 var(--radius) var(--radius) 0; }
+  .screen.no-picture { height: 6rem; }
+  .screen.no-picture:has(.screen-note:not(:empty)) { height: 7.5rem; }
+  .caption-tools .btn { padding: 0 0.375rem; }
+  .caption-tools { justify-content: space-between; margin: 0; }
+  .numbers { grid-template-columns: minmax(0, 1fr); }
+}
+/* Typing with the keyboard of a phone open: the text matters more than the picture. */
+@media (pointer: coarse) and (max-width: 62rem) and (max-height: 30rem) {
+  .is-editor:has(.cap textarea:focus) :is(.shell, .stage, .deck, .times) { display: none; }
+  .is-editor:has(.cap textarea:focus) .editor { grid-template-rows: auto auto auto auto 1fr auto; }
+  .is-editor:has(.cap textarea:focus) .scroller { min-height: 4rem; }
+}

@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% from "_icon.html" import icon %}
+{% set page = "library" %}
+{% block title %}Transcript - Transcriber{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/editor.css?v={{ version }}">{% endblock %}
+{% block content %}
+{% macro tool(command, name, label, title) %}<button class="btn btn-quiet" type="button" data-cmd="{{ command }}" title="{{ title or label }}">{{ icon(name) }}<span>{{ label }}</span></button>{% endmacro %}
+<div id="job" data-id="{{ job_id }}">
+
+  <div class="page job-state" id="view-loading" aria-busy="true">
+    <h1 class="visually-hidden">Loading the job</h1>
+    <div class="skeleton"></div>
+    <div class="ribbon skeleton"></div>
+  </div>
+
+  <div class="page job-state" id="view-message" hidden>
+    <h1 id="message-title"></h1>
+    <p id="message-text"></p>
+    <div class="actions">
+      <button class="btn btn-primary" type="button" id="message-retry" hidden>{{ icon("retry") }}Try again</button>
+      <a class="btn" href="/library">Open the library</a>
+      <a class="btn" href="/">New transcription</a>
+    </div>
+  </div>
+
+  <div class="page job-state" id="view-progress" hidden>
+    <h1 data-title dir="auto"></h1>
+    <div class="job-now"><strong id="now"></strong><span id="percent"></span></div>
+    <div class="progress" id="live" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+    <p id="explain"></p>
+    <dl class="facts" data-facts></dl>
+    <div class="actions"><button class="btn" type="button" id="cancel">Cancel</button><a class="btn" href="/">Add another</a></div>
+  </div>
+
+  <div class="page job-state" id="view-stopped" hidden>
+    <h1 data-title dir="auto"></h1>
+    <div id="stopped"></div>
+    <dl class="facts" data-facts></dl>
+    <div class="actions">
+      <button class="btn btn-primary" type="button" id="retry">{{ icon("retry") }}Try again</button>
+      <a class="btn" href="/">New transcription</a>
+      <button class="btn btn-quiet" type="button" id="delete">{{ icon("trash") }}Delete</button>
+    </div>
+    <div id="stopped-problem"></div>
+  </div>
+
+  <div class="page job-state" id="view-plain" hidden>
+    <h1 data-title dir="auto"></h1>
+    <p class="hint">This transcript comes from an older version, which kept no times. You can read, copy and export the text. To get captions, transcribe the file again.</p>
+    <div class="actions">
+      <a class="btn btn-primary" id="plain-export" download>{{ icon("download") }}Export TXT</a>
+      <button class="btn" type="button" id="plain-copy">{{ icon("copy") }}Copy text</button>
+    </div>
+    <article class="plain-text" id="plain"></article>
+  </div>
+
+  <div class="editor" id="editor" hidden>
+    <header class="editor-head">
+      <div class="editor-title">
+        <h1 data-title dir="auto"></h1>
+        <button class="btn btn-quiet btn-icon" type="button" data-cmd="rename" title="Rename" aria-label="Rename">{{ icon("pencil") }}</button>
+        <button class="save" type="button" id="save" data-cmd="save" data-state="saved" title="Save now"><span id="save-text">Saved</span></button>
+      </div>
+      <div class="editor-tools" role="toolbar" aria-label="Transcript">
+        {{ tool("undo", "undo", "Undo", "Undo (Ctrl+Z)") }}
+        {{ tool("redo", "redo", "Redo", "Redo (Ctrl+Shift+Z)") }}
+        {{ tool("find", "search", "Find", "Find and replace (Ctrl+F)") }}
+        {{ tool("shift", "shift", "Shift times") }}
+        {{ tool("reflow", "reflow", "Reflow") }}
+        <button class="btn btn-quiet btn-icon" type="button" id="more-button" aria-label="More" title="More">{{ icon("more") }}</button>
+        <div class="menu" id="more-menu" popover>
+          <button class="narrow-only" type="button" data-cmd="shift">{{ icon("shift") }}Shift times</button>
+          <button class="narrow-only" type="button" data-cmd="reflow">{{ icon("reflow") }}Reflow</button>
+          <button type="button" data-cmd="reset">{{ icon("restore") }}Restore original</button>
+          <button type="button" data-cmd="shortcuts">{{ icon("keyboard") }}Keyboard shortcuts</button>
+          <button type="button" data-cmd="delete-job">{{ icon("trash") }}Delete transcript</button>
+        </div>
+        <button class="btn btn-primary" type="button" id="export-button">{{ icon("download") }}Export</button>
+        <div class="menu" id="export-menu" popover></div>
+      </div>
+    </header>
+
+    <div class="editor-alert" id="alert" role="alert"></div>
+
+    <section class="stage" aria-label="Player">
+      <div class="screen" id="screen">
+        <video id="player" preload="metadata" playsinline></video>
+        <p class="screen-note" id="screen-note"></p>
+        <div class="live-caption" id="live-caption" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section class="inspector" id="inspector" aria-label="Selected caption">
+      <p class="hint" id="inspector-empty">Select a caption to change its times.</p>
+      <div class="inspector-body" id="inspector-body">
+        <h2 id="inspector-title"></h2>
+        <div class="times">
+          {% for side in ("start", "end") %}
+          <div class="time">
+            <label for="{{ side }}">{{ side | capitalize }}</label>
+            <div class="time-row">
+              <button class="btn btn-icon" type="button" data-cmd="{{ side }}-earlier" aria-label="Move {{ side }} 0.1 s earlier" title="0.1 s earlier">{{ icon("minus") }}</button>
+              <input class="input" id="{{ side }}" autocomplete="off" spellcheck="false">
+              <button class="btn btn-icon" type="button" data-cmd="{{ side }}-later" aria-label="Move {{ side }} 0.1 s later" title="0.1 s later">{{ icon("plus") }}</button>
+              <button class="btn btn-icon" type="button" data-cmd="set-{{ side }}" aria-label="Set {{ side }} at the playhead" title="Set {{ side }} at the playhead ({{ 'I' if side == 'start' else 'O' }})">{{ icon("set-" ~ side) }}</button>
+            </div>
+          </div>
+          {% endfor %}
+          <button class="btn btn-icon phone-only" type="button" data-cmd="details" id="details" aria-expanded="false" aria-controls="inspector-body" aria-label="Fine tuning and problems" title="Fine tuning and problems">{{ icon("more") }}</button>
+        </div>
+        <div class="caption-tools" role="toolbar" aria-label="Caption">
+          {{ tool("split", "split", "Split", "Split at the cursor (Ctrl+Enter)") }}
+          {{ tool("merge", "merge", "Merge", "Merge with the next caption (M)") }}
+          {{ tool("insert", "plus", "Insert", "New caption after this one (N)") }}
+          {{ tool("remove", "trash", "Delete", "Delete this caption (Delete)") }}
+        </div>
+        <div id="time-problem"></div>
+        <ul class="findings" id="findings"></ul>
+      </div>
+    </section>
+
+    <section class="deck" aria-label="Timeline">
+      <div class="deck-row">
+        <div class="transport">
+          <button class="btn btn-quiet btn-icon" type="button" data-cmd="previous" aria-label="Previous caption" title="Previous caption (Up)">{{ icon("previous") }}</button>
+          <button class="btn btn-primary btn-icon" type="button" data-cmd="play" id="play" aria-label="Play" title="Play (Space)">{{ icon("play") }}</button>
+          <button class="btn btn-quiet btn-icon" type="button" data-cmd="next" aria-label="Next caption" title="Next caption (Down)">{{ icon("next") }}</button>
+          <p class="clock"><strong id="clock">0:00.000</strong> <span class="hint" id="total"></span></p>
+          <select class="input" id="speed" aria-label="Speed">
+            <option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option>
+            <option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option>
+          </select>
+          <button class="btn btn-quiet btn-icon" type="button" data-cmd="mute" id="mute" aria-label="Mute" title="Mute">{{ icon("volume") }}</button>
+        </div>
+        <div class="counts" role="group" aria-label="Go to the next caption that is">
+          <span class="count" id="count-ok"><span class="swatch" data-kind="ok">{{ icon("check") }}</span><b>0</b> good</span>
+          {% for kind, label in (("fast", "too fast"), ("long", "too long"), ("overlap", "overlap")) %}
+          <button class="btn btn-quiet count" type="button" data-cmd="problem:{{ kind }}" id="count-{{ kind }}" title="Go to the next one"><span class="swatch" data-kind="{{ kind }}">{{ icon(kind) }}</span><b>0</b> {{ label }}</button>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="ribbon" id="ribbon" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0">
+        <div class="ribbon-head" id="playhead"></div>
+        <div class="ribbon-tip" id="tip" dir="auto" hidden></div>
+      </div>
+    </section>
+
+    <section class="list" aria-label="Captions">
+      <form class="find" id="find" hidden>
+        <div class="find-row">
+          <input class="input" id="find-text" type="search" aria-label="Find" placeholder="Find" autocomplete="off" dir="auto">
+          <button class="btn btn-icon" type="button" data-cmd="find-previous" aria-label="Previous match" title="Previous match">{{ icon("previous") }}</button>
+          <button class="btn btn-icon" type="submit" aria-label="Next match" title="Next match">{{ icon("next") }}</button>
+          <label class="check"><input type="checkbox" id="match-case"> <span>Match case</span></label>
+          <button class="btn btn-quiet btn-icon" type="button" data-cmd="find-close" aria-label="Close find" title="Close (Esc)">{{ icon("close") }}</button>
+        </div>
+        <div class="find-row">
+          <input class="input" id="replace-text" aria-label="Replace with" placeholder="Replace with" autocomplete="off" dir="auto">
+          <button class="btn" type="button" data-cmd="replace">Replace</button>
+          <button class="btn" type="button" data-cmd="replace-all">Replace all</button>
+        </div>
+        <p class="find-result" id="find-result" role="status"></p>
+      </form>
+      <div class="list-empty" id="list-empty" hidden>
+        <h2>No captions</h2>
+        <p>No speech was found, or every caption was deleted. Add one at the playhead, or transcribe the file again with another model or language.</p>
+        <button class="btn btn-primary" type="button" data-cmd="insert">{{ icon("plus") }}Add a caption</button>
+      </div>
+      <div class="scroller" id="scroller"></div>
+    </section>
+
+    <dialog id="shift-dialog" aria-labelledby="shift-title">
+      <form method="dialog">
+        <h2 id="shift-title">Shift times</h2>
+        <p>Moves captions together when all of them are early or late.</p>
+        <div class="field">
+          <label for="shift-by">Seconds</label>
+          <input class="input" id="shift-by" value="0.5" autocomplete="off" aria-describedby="shift-hint">
+          <p class="hint" id="shift-hint">Positive is later, negative is earlier: -1.25</p>
+        </div>
+        <fieldset class="field">
+          <legend class="label">Captions</legend>
+          <label class="check"><input type="radio" name="shift-from" value="all" checked> <span>All</span></label>
+          <label class="check"><input type="radio" name="shift-from" value="selected"> <span>The selected one and all after it</span></label>
+        </fieldset>
+        <div data-problem></div>
+        <div class="dialog-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn btn-primary">Shift</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="reflow-dialog" aria-labelledby="reflow-title">
+      <form method="dialog">
+        <h2 id="reflow-title">Reflow captions</h2>
+        <p>Breaks the whole transcript again to fit a format. Your text stays, the cuts change. You can undo it.</p>
+        <fieldset class="field">
+          <legend class="label">Format</legend>
+          <label class="check"><input type="radio" name="preset" value="42 2 7" checked> <span>YouTube, 42 characters x 2 lines</span></label>
+          <label class="check"><input type="radio" name="preset" value="18 1 3"> <span>Shorts and Reels, 18 characters x 1 line</span></label>
+          <label class="check"><input type="radio" name="preset" value=""> <span>Custom</span></label>
+        </fieldset>
+        <div class="numbers">
+          <div class="field"><label for="max-chars">Characters per line</label><input class="input" id="max-chars" type="number" min="5" max="100" value="42" required></div>
+          <div class="field"><label for="max-lines">Lines</label><input class="input" id="max-lines" type="number" min="1" max="4" value="2" required></div>
+          <div class="field"><label for="max-seconds">Seconds</label><input class="input" id="max-seconds" type="number" min="1" max="20" step="0.5" value="7" required></div>
+        </div>
+        <div data-problem></div>
+        <div class="dialog-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn btn-primary">Reflow</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="shortcuts-dialog" aria-labelledby="shortcuts-title">
+      <div class="dialog-body">
+        <h2 id="shortcuts-title" tabindex="-1" autofocus>Keyboard shortcuts</h2>
+        {% include "_shortcuts.html" %}
+        <div class="dialog-actions"><button class="btn btn-primary" type="button" data-close>Close</button></div>
+      </div>
+    </dialog>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/job.js?v={{ version }}"></script>{% endblock %}
