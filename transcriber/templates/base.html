@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#103A89">
+  <title>{% block title %}Transcriber{% endblock %}</title>
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/img/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+  <link rel="preload" href="/static/fonts/atkinson-hyperlegible-next-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
+  {% block head %}{% endblock %}
+  <script src="/static/js/theme.js?v={{ version }}"></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="shell">
+    <a class="brand" href="/" aria-label="Transcriber, home">
+      <img src="/static/img/logo-mark.svg" alt="" width="32" height="32">
+      <span>Transcriber</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="/" {% if page == "new" %}aria-current="page"{% endif %}>New</a>
+      <a href="/library" {% if page == "library" %}aria-current="page"{% endif %}>Library</a>
+      <a href="/system" {% if page == "system" %}aria-current="page"{% endif %}>System</a>
+    </nav>
+    <button class="shell-button" id="theme-toggle" type="button">
+      <svg class="icon" aria-hidden="true"><use href="/static/img/icons.svg#theme"/></svg>
+      <span class="visually-hidden">Switch theme</span>
+    </button>
+  </header>
+  <p class="connection" id="connection" role="status" hidden></p>
+  <main id="main" tabindex="-1">
+    {% block content %}{% endblock %}
+  </main>
+  <div class="visually-hidden" id="announcer" role="status"></div>
+  <div class="toasts" id="toasts" role="status"></div>
+  <noscript><p class="connection">Transcriber needs JavaScript. Turn it on for this page and reload.</p></noscript>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

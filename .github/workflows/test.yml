@@ -2,27 +2,57 @@ name: Tests
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [main]
   pull_request:
-    branches: [ "main", "master" ]
+
+permissions:
+  contents: read
 
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install "ruff==0.17.8"
+      - run: ruff check .
+      - run: ruff format --check .
 
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: "3.10"
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: pytest
+      - run: python tests/smoke/decode_audio.py
 
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        python install.py
+  js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/js/*.test.*js
 
-    - name: Run tests
-      run: |
-        pytest
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t transcriber:ci .
+      - run: docker run -d --name transcriber -p 127.0.0.1:8000:8000 transcriber:ci
+      - name: Check /health
+        run: curl --fail --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:8000/health
+      - run: docker exec -i transcriber python - < tests/smoke/decode_audio.py
+      - if: failure()
+        run: docker logs transcriber

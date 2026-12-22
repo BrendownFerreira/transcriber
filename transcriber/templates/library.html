@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_icon.html" import icon %}
+{% set page = "library" %}
+{% block title %}Library - Transcriber{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head">
+    <h1>Library</h1>
+    <p class="hint" id="count" role="status"></p>
+  </div>
+  <form class="filters" id="filters" role="search">
+    <div class="search">
+      {{ icon("search") }}
+      <input class="input" type="search" id="q" aria-label="Search by title" placeholder="Search by title" autocomplete="off">
+    </div>
+    <select class="input" id="status" aria-label="Status">
+      <option value="">Every status</option>
+      <option value="completed">Completed</option>
+      <option value="queued">Waiting</option>
+      <option value="downloading">Downloading</option>
+      <option value="transcribing">Transcribing</option>
+      <option value="failed">Failed</option>
+      <option value="cancelled">Cancelled</option>
+    </select>
+  </form>
+  <div id="problem"></div>
+  <div class="jobs" id="jobs" role="list" aria-label="Jobs">
+    <div class="job-row"><div class="skeleton"></div><div class="skeleton"></div></div>
+    <div class="job-row"><div class="skeleton"></div><div class="skeleton"></div></div>
+    <div class="job-row"><div class="skeleton"></div><div class="skeleton"></div></div>
+  </div>
+  <div class="empty" id="empty" hidden>
+    <h2>Your transcripts will be here</h2>
+    <p>Each video or recording you transcribe is kept on this computer with its text. Open one to read, copy or correct it, or to export subtitles.</p>
+    <a class="btn btn-primary" href="/">{{ icon("plus") }}New transcription</a>
+  </div>
+  <div class="empty" id="nothing" hidden>
+    <h2 id="nothing-title"></h2>
+    <button class="btn" type="button" id="clear">Clear search and filter</button>
+  </div>
+  <div class="more-row" id="more-row" hidden>
+    <button class="btn" type="button" id="more">Show more</button>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/library.js?v={{ version }}"></script>{% endblock %}

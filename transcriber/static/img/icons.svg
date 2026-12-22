@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<symbol id="upload" viewBox="0 0 20 20"><path d="M10 13V3M5.5 7.5 10 3l4.5 4.5M3 13v4h14v-4"/></symbol>
+<symbol id="download" viewBox="0 0 20 20"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3 13v4h14v-4"/></symbol>
+<symbol id="file" viewBox="0 0 20 20"><path d="M4 2.5h8l4 4v11H4zM11.5 2.5V7H16"/></symbol>
+<symbol id="close" viewBox="0 0 20 20"><path d="m4.5 4.5 11 11M15.5 4.5l-11 11"/></symbol>
+<symbol id="search" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m12.5 12.5 5 5"/></symbol>
+<symbol id="undo" viewBox="0 0 20 20"><path d="m7.5 3.5-4 4 4 4M3.5 7.5H12a4.5 4.5 0 0 1 0 9H7"/></symbol>
+<symbol id="redo" viewBox="0 0 20 20"><path d="m12.5 3.5 4 4-4 4M16.5 7.5H8a4.5 4.5 0 0 0 0 9h5"/></symbol>
+<symbol id="play" viewBox="0 0 20 20"><path fill="currentColor" stroke="none" d="M5 3v14l12-7z"/></symbol>
+<symbol id="pause" viewBox="0 0 20 20"><path fill="currentColor" stroke="none" d="M4.5 3.5h4v13h-4zM11.5 3.5h4v13h-4z"/></symbol>
+<symbol id="previous" viewBox="0 0 20 20"><path d="M4 3.5v13M16 4l-8 6 8 6z"/></symbol>
+<symbol id="next" viewBox="0 0 20 20"><path d="M16 3.5v13M4 4l8 6-8 6z"/></symbol>
+<symbol id="volume" viewBox="0 0 20 20"><path d="M3 7.5h3L10.5 4v12L6 12.5H3zM13.5 7a4 4 0 0 1 0 6M15.5 4.5a7.5 7.5 0 0 1 0 11"/></symbol>
+<symbol id="muted" viewBox="0 0 20 20"><path d="M3 7.5h3L10.5 4v12L6 12.5H3zM13.5 7.5l4.5 5M18 7.5l-4.5 5"/></symbol>
+<symbol id="split" viewBox="0 0 20 20"><path d="M10 2v16M7.5 6h-5v8h5M12.5 6h5v8h-5"/></symbol>
+<symbol id="merge" viewBox="0 0 20 20"><path d="M2.5 4.5h15v11h-15zM4.5 10H9M7 7.5 9.5 10 7 12.5M15.5 10H11M13 7.5 10.5 10l2.5 2.5"/></symbol>
+<symbol id="plus" viewBox="0 0 20 20"><path d="M10 3.5v13M3.5 10h13"/></symbol>
+<symbol id="minus" viewBox="0 0 20 20"><path d="M3.5 10h13"/></symbol>
+<symbol id="trash" viewBox="0 0 20 20"><path d="M3 5h14M7.5 5V2.5h5V5M5 5l.8 12.5h8.4L15 5M8.3 8.5V14M11.7 8.5V14"/></symbol>
+<symbol id="pencil" viewBox="0 0 20 20"><path d="m3 17 .8-4 9.7-9.7 3.2 3.2L7 16.2zM11.5 5.3l3.2 3.2"/></symbol>
+<symbol id="lines" viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h7"/></symbol>
+<symbol id="more" viewBox="0 0 20 20"><path fill="currentColor" stroke="none" d="M3 8.5h3v3H3zM8.5 8.5h3v3h-3zM14 8.5h3v3h-3z"/></symbol>
+<symbol id="check" viewBox="0 0 20 20"><path d="m3.5 10.5 4 4 9-9.5"/></symbol>
+<symbol id="fast" viewBox="0 0 20 20"><path d="m3 4.5 6 5.5-6 5.5M10.5 4.5l6 5.5-6 5.5"/></symbol>
+<symbol id="long" viewBox="0 0 20 20"><path d="M2.5 4v12M17.5 4v12M5 10h10M7.5 7.5 5 10l2.5 2.5M12.5 7.5 15 10l-2.5 2.5"/></symbol>
+<symbol id="overlap" viewBox="0 0 20 20"><path d="M2.5 4.5h10v7h-10zM7.5 8.5h10v7h-10z"/></symbol>
+<symbol id="warning" viewBox="0 0 20 20"><path d="M10 2.5 18 17H2zM10 8v4.5M10 14v1.5"/></symbol>
+<symbol id="theme" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path fill="currentColor" stroke="none" d="M10 3a7 7 0 0 1 0 14z"/></symbol>
+<symbol id="shift" viewBox="0 0 20 20"><path d="M2.5 6.5h14M13 3l3.5 3.5L13 10M17.5 13.5h-14M7 10l-3.5 3.5L7 17"/></symbol>
+<symbol id="reflow" viewBox="0 0 20 20"><path d="M3 4h14M3 9.5h11a3 3 0 0 1 0 6h-4M12.5 13 10 15.5l2.5 2.5M3 15.5h3.5"/></symbol>
+<symbol id="restore" viewBox="0 0 20 20"><path d="M3.5 3.5v4h4M3.8 7.5a7 7 0 1 1-.6 4M10 6.5V10l2.5 1.5"/></symbol>
+<symbol id="retry" viewBox="0 0 20 20"><path d="M16.5 3.5v4h-4M16.2 7.5a7 7 0 1 0 .6 4"/></symbol>
+<symbol id="keyboard" viewBox="0 0 20 20"><path d="M2 5h16v10H2zM5 8h1.5M9.3 8h1.5M13.5 8H15M6 12h8"/></symbol>
+<symbol id="set-start" viewBox="0 0 20 20"><path d="M4.5 3v14M17 10H8M11.5 6.5 8 10l3.5 3.5"/></symbol>
+<symbol id="set-end" viewBox="0 0 20 20"><path d="M15.5 3v14M3 10h9M8.5 6.5 12 10l-3.5 3.5"/></symbol>
+<symbol id="chevron" viewBox="0 0 20 20"><path d="m5 7.5 5 5 5-5"/></symbol>
+<symbol id="copy" viewBox="0 0 20 20"><path d="M7 7h10v10H7zM13 7V3H3v10h4"/></symbol>
+</svg>

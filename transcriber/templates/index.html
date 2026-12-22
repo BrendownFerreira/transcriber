@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_icon.html" import icon %}
+{% set page = "new" %}
+{% block title %}New transcription - Transcriber{% endblock %}
+{% block content %}
+<form class="source" id="new-job" novalidate>
+  <div class="source-inner">
+    <h1>New transcription</h1>
+    <div class="source-ways" id="ways">
+      <div class="drop" id="drop">
+        <div id="drop-empty">
+          <strong>Drop a video or audio file anywhere on this page</strong>
+          <p class="hint" id="limit">The file stays on this computer.</p>
+          <button class="btn btn-outline" type="button" id="choose">{{ icon("upload") }}Choose a file</button>
+        </div>
+        <div class="chosen" id="drop-chosen" hidden>
+          {{ icon("file") }}
+          <div><strong id="file-name" dir="auto"></strong><span class="hint" id="file-size"></span></div>
+          <button class="btn btn-outline" type="button" id="remove-file">Remove</button>
+        </div>
+        <input type="file" id="file" accept="audio/*,video/*,.mkv,.opus,.m4b" hidden aria-label="Video or audio file">
+      </div>
+      <div class="link field">
+        <label for="url">Or paste a video link</label>
+        <input class="input" id="url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://" aria-describedby="url-hint">
+        <p class="hint" id="url-hint">One public video at a time. Playlists import only the linked video.</p>
+      </div>
+    </div>
+    <div class="uploading" id="uploading" hidden>
+      <p><span id="upload-name" dir="auto"></span><span id="upload-amount"></span></p>
+      <div class="bar" id="upload-bar" role="progressbar" aria-label="Upload" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+      <button class="btn btn-outline" type="button" id="cancel-upload">Cancel upload</button>
+    </div>
+    <div id="problem"></div>
+    <div class="source-go" id="go">
+      <button class="btn btn-primary" type="submit">Transcribe</button>
+      <p class="hint" id="summary"></p>
+    </div>
+  </div>
+</form>
+
+<div class="page home">
+  <section class="options" aria-labelledby="options-title">
+    <h2 id="options-title">Options</h2>
+    <div class="option-pair">
+      <div class="field">
+        <label for="language">Spoken language</label>
+        <select class="input" id="language" form="new-job"><option value="">Detect automatically</option></select>
+        <p class="hint">Choose it when the start is music or silence.</p>
+      </div>
+      <div class="field">
+        <span class="label" id="translate-title">Translation</span>
+        <label class="check"><input type="checkbox" id="translate" form="new-job"> <span>Translate to English</span></label>
+        <p class="hint" id="translate-hint">Off: the text stays in the spoken language.</p>
+      </div>
+    </div>
+    <fieldset>
+      <legend class="label">Model</legend>
+      <p class="hint">Bigger models make fewer mistakes and take longer.</p>
+      <div class="models" id="models">
+        <p class="hint">Reading the installed models. This is slower right after a start; you can already transcribe with the default one.</p>
+      </div>
+    </fieldset>
+  </section>
+
+  <div class="queue">
+    <section aria-labelledby="queue-title">
+      <div class="queue-head"><h2 id="queue-title">Queue</h2><span class="hint" id="queue-count"></span></div>
+      <div class="queue-list" id="queue"></div>
+      <div class="queue-empty" id="queue-empty" hidden>
+        <p>Nothing is running. When a transcription finishes, you can:</p>
+        <ul class="legend">
+          <li>{{ icon("copy") }}Read, copy or save the text</li>
+          <li>{{ icon("pencil") }}Correct it while you listen</li>
+          <li>{{ icon("download") }}Export subtitles, if you need them</li>
+        </ul>
+      </div>
+    </section>
+    <section aria-labelledby="recent-title" id="recent-section" hidden>
+      <div class="queue-head"><h2 id="recent-title">Recent</h2><a href="/library">Open the library</a></div>
+      <div class="queue-list" id="recent"></div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/home.js?v={{ version }}"></script>{% endblock %}

@@ -1,0 +1,74 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "transcriber"
+dynamic = ["version"]
+description = "Turn audio, video and YouTube links into text with Whisper, on your own computer. Exports subtitles too."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Brendown Ferreira" }]
+requires-python = ">=3.10"
+keywords = ["whisper", "faster-whisper", "transcription", "speech-to-text", "youtube", "subtitles", "srt", "self-hosted"]
+classifiers = [
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.13",
+    "python-dotenv>=1.0",
+    "pydantic>=2.7",
+    "faster-whisper>=1.1",
+    # PyAV 19 removed an argument that faster-whisper 1.2.1 still passes.
+    "av>=11,<19",
+    "yt-dlp[default]>=2026.3.17",
+]
+
+[project.optional-dependencies]
+# CTranslate2 needs cuBLAS 12 and cuDNN 9; PyTorch is not required.
+gpu = [
+    "nvidia-cublas-cu12; sys_platform != 'darwin'",
+    "nvidia-cudnn-cu12>=9,<10; sys_platform != 'darwin'",
+]
+openai = ["openai-whisper"]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.9"]
+
+[project.scripts]
+transcriber = "transcriber.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/BrendownFerreira/transcriber"
+Issues = "https://github.com/BrendownFerreira/transcriber/issues"
+Changelog = "https://github.com/BrendownFerreira/transcriber/blob/main/CHANGELOG.md"
+
+[tool.setuptools.dynamic]
+version = { attr = "transcriber.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["transcriber*"]
+
+[tool.setuptools.package-data]
+transcriber = ["templates/**/*", "static/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends"]

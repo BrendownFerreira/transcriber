@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} - Transcriber{% endblock %}
+{% block content %}
+<div class="page lost">
+  <svg class="gap" viewBox="0 0 640 72" aria-hidden="true">
+    <path fill="var(--bar-green)" d="M0 20h118v52H0zM121 20h72v52h-72zM470 20h96v52h-96z"/>
+    <path fill="var(--bar-yellow)" d="M196 0h44v72h-44z"/>
+    <path fill="var(--bar-cyan)" d="M569 0h71v72h-71z"/>
+    <path fill="none" stroke="var(--field-border)" stroke-width="2" stroke-dasharray="6 6" d="M244 1h222v70H244z"/>
+  </svg>
+  <h1>{{ title }}</h1>
+  <p class="prose">{{ message }}</p>
+  <p class="hint">Error {{ status }}</p>
+  <div class="actions">
+    <a class="btn btn-primary" href="/library">Open the library</a>
+    <a class="btn" href="/">New transcription</a>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,26 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: Include what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version, operating system and device
+      placeholder: 1.0.0, Windows 11, RTX 3060 or CPU
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Server log
+      description: Remove private links and file names first.
+      render: text
