@@ -1,202 +1,158 @@
-[![Python](https://img.shields.io/badge/python-3.13+-blue.svg)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
-[![Docker](https://img.shields.io/badge/Docker-ready-2496ED.svg)](https://www.docker.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/Br3n0k/transcriber/pulls)
----
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-lockup-dark.svg">
+  <img src="docs/assets/logo-lockup-light.svg" width="377" alt="Transcriber">
+</picture>
 
-# Transcriber  
+Turn a file or YouTube link into subtitles with local Whisper transcription, edit them alongside the video, and export SRT or VTT.
 
-**AI transcription without the cloud.**  
-An open-source, **privacy-first** web application powered by **OpenAI Whisper** and **FastAPI**. Transcribe YouTube videos or local audio/video files instantly on your machine — no data leaks, no subscription fees.
+[![Tests](https://github.com/BrendownFerreira/transcriber/actions/workflows/test.yml/badge.svg)](https://github.com/BrendownFerreira/transcriber/actions/workflows/test.yml)
+[![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
+[![Stars](https://img.shields.io/github/stars/BrendownFerreira/transcriber)](https://github.com/BrendownFerreira/transcriber/stargazers)
 
-Developed by [Brendown Ferreira](https://github.com/Br3n0k).
+[Português do Brasil](README.pt-BR.md)
 
-Built with **FastAPI**, **WebSockets**, **Alpine.js**, and **Tailwind CSS** for a modern, real-time experience.
+![A misheard word is replaced, the captions are reflowed until every check is green, and an SRT is exported](docs/assets/demo.gif)
 
-![Preview](./preview.png)
+## Quick start
 
----
+**Windows, nothing to install:** download [Transcriber.exe](https://github.com/BrendownFerreira/transcriber/releases/download/latest-build/Transcriber.exe) and open it.
+It is not signed yet, so Windows may warn you: choose **More info**, then **Run anyway**. Keep its window open while you work; close it to stop.
 
-## ✨ Features
+**Any system,** with Python 3.10+, Git and [uv](https://docs.astral.sh/uv/) installed:
 
-* 🎥 **YouTube & Local Support:** Transcribe directly from YouTube URLs or upload `.mp3`, `.mp4`, `.wav`, and more.
-* 🚀 **Real-Time Progress:** Watch the transcription status live via **WebSockets** — no more guessing when it finishes.
-* 📚 **Smart Library:** Manage your media and transcriptions in one place. Auto-correlates audio files with their transcripts and allows one-click cleanup of paired files.
-* 🛡️ **Filename Sanitization:** Automatic handling of special characters, accents, and spaces in filenames for robust cross-platform compatibility.
-* 🤖 **Dual AI Engine:**
-  * **openai-whisper**: High accuracy (default when FFmpeg is available).
-  * **faster-whisper**: Blazing fast inference with seamless fallback.
-* ⚡ **GPU Acceleration:** Automatic **CUDA** support for NVIDIA GPUs, with robust CPU fallback.
-* 🛠 **Zero-Config Setup:**
-  * **Auto-FFmpeg:** Automatically detects or installs FFmpeg locally (Windows/Linux/Mac).
-  * **yt-dlp Python API:** Robust media downloading without external binary dependencies.
-* 🐳 **Production Ready:** Optimized **Docker** image (multi-stage build, non-root user, secure).
-* 🌓 **Modern UI:** Dark/light mode, responsive design, history management, and file library.
-
----
-
-## 🛠 Tech Stack
-
-* **Backend:** Python 3.13+, FastAPI, Uvicorn, WebSockets
-* **Frontend:** Jinja2 Templates, Alpine.js (Reactive UI), Tailwind CSS
-* **AI & Media:** 
-  * `openai-whisper` & `faster-whisper` (ASR Models)
-  * `yt-dlp` (Python API)
-  * `imageio-ffmpeg` (Auto-setup)
-  * `torch` (PyTorch with CUDA 12.4 support)
-* **DevOps:** Docker (Multi-stage), GitHub Actions (CI), Pytest
-* **Storage:** Local filesystem with smart correlation (Library)
-
----
-
-## 📂 Project Structure
-
-```txt
-app/
- ├─ main.py                # App entry point & router registration
- ├─ core/
- │   ├─ config.py          # Environment settings (Pydantic)
- │   └─ theme.py           # UI theming logic
- ├─ routers/
- │   ├─ home.py            # UI: Homepage
- │   ├─ upload.py          # API: Handle file/YouTube uploads
- │   ├─ websocket.py       # API: Real-time progress updates
- │   ├─ library.py         # API: Manage audio/transcription files
- │   └─ history.py         # UI: Transcription history
- ├─ services/
- │   ├─ progress.py        # Task state management
- │   ├─ youtube.py         # yt-dlp integration
- │   ├─ transcriber.py     # Whisper engine & FFmpeg logic
- │   └─ file_manager.py    # File I/O operations & Sanitization
- ├─ scripts/
- │   └─ setup_ffmpeg.py    # Auto-installer for FFmpeg
- ├─ templates/             # Jinja2 + Alpine.js templates
- └─ static/                # Assets
-storage/
- ├─ uploads/               # Temporary media files
- └─ transcriptions/        # Generated .txt files
-tests/                     # Unit & Integration tests
+```sh
+uvx --from git+https://github.com/BrendownFerreira/transcriber transcriber
 ```
 
----
+Either way, your browser opens at `http://127.0.0.1:8000`. Choose a short recording.
+The first run downloads the selected model (141 MB for `base`).
+When the job finishes, play the recording, correct a caption and export **SRT**.
 
-## ⚙️ Requirements
+## What you can do
 
-* **Python 3.10 to 3.12** (Highly Recommended for GPU support)
-* **FFmpeg**: Installed automatically on first run (or via system PATH).
-* **NVIDIA GPU** (Optional): For faster transcription.
+- Queue audio, video or supported links. Pick a language and model or translate speech into English.
+- Split a caption at the cursor, merge it with the next one or set its end to the playback position.
+- Check overlaps and reading speed. Rewrap captions for YouTube (42 characters × 2 lines) or Shorts/Reels (18 × 1).
+- Replace a misspelled name throughout. Edits save automatically, and you can restore the original.
+- Export SRT or VTT for video, TXT for a document or JSON for further processing.
 
-> **⚠️ Important Note on Python 3.13+:** The official PyTorch binaries with CUDA support often lag behind the latest Python releases. If you are using Python 3.13 or 3.14, `pip install torch` might fallback to the CPU-only version. For the best experience with NVIDIA GPUs, please use Python 3.10, 3.11, or 3.12.
+![File and link inputs, language and model options, and the live queue](docs/assets/screenshots/new.png)
 
----
+![Dark editor with the current caption over the video, cyan marks on lines that are too long, and a ribbon of colored captions along the bottom](docs/assets/screenshots/editor-dark.png)
 
-## 🚀 Quickstart
+![Library with a search field, status filter and export actions for saved jobs](docs/assets/screenshots/library.png)
 
-### Local Development
+<img src="docs/assets/screenshots/mobile.png" width="280" alt="Editor on a phone, with the player, the caption ribbon and the list">
 
-**Windows (PowerShell):**
+## Install options
 
-```powershell
-# Create and activate virtual environment
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+For source and Docker, clone [the repository](https://github.com/BrendownFerreira/transcriber) and open its directory first.
+The default engine needs neither a separate FFmpeg installation nor PyTorch.
 
-# Run the automated installer (installs GPU support + dependencies)
-python install.py
+| Method | Command | Start |
+| --- | --- | --- |
+| Windows program | [Transcriber.exe](https://github.com/BrendownFerreira/transcriber/releases/download/latest-build/Transcriber.exe) | Open it |
+| pipx | `pipx install git+https://github.com/BrendownFerreira/transcriber` | `transcriber` |
+| pipx + NVIDIA | `pipx install "transcriber[gpu] @ git+https://github.com/BrendownFerreira/transcriber"` | `transcriber` |
+| Source (virtual environment) | `pip install -e ".[dev]"` | `transcriber` |
+| Docker | `docker compose up -d` | [localhost:8000](http://localhost:8000) |
+| Docker + NVIDIA | `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build` | [localhost:8000](http://localhost:8000) |
 
-# Start the application
-python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+The Windows program is rebuilt on every change to `main`, runs on the CPU and brings Deno for YouTube links.
+Allow about 2 GB for NVIDIA libraries. Docker with a GPU also needs the NVIDIA Container Toolkit. Compose builds locally and keeps data and models in separate volumes.
+There is no PyPI release or published container image yet.
+
+**Upgrading?** The `app` package, `install.py` and old routes are gone. See the [changelog](CHANGELOG.md).
+
+### Files, updates and removal
+
+| | |
+| --- | --- |
+| Your media and captions | `.transcriber` in your user folder, or `storage/` in a source checkout. The **System** page shows the exact place. |
+| Whisper models | `.cache/huggingface` in your user folder. Other AI tools can share it. |
+| Update | Download the program again, run `pipx install --force git+https://github.com/BrendownFerreira/transcriber`, or `git pull` and `docker compose up -d --build` |
+| Remove | Delete the program or run `pipx uninstall transcriber`, then delete the folders above if you no longer want what is in them |
+
+## How it works
+
+1. The local server queues your file or downloads a single video with yt-dlp when its turn comes.
+2. One worker runs faster-whisper on your CPU or GPU and saves the media and timed transcript together.
+3. The editor follows playback and exports the saved corrections with their timings.
+
+## API
+
+Upload an English recording named `clip.mp4` from the current directory.
+
+```sh
+api=http://localhost:8000/api/v1
+curl -F 'file=@clip.mp4' -F 'language=en' -F 'model=base' -F 'task=transcribe' "$api/jobs"
 ```
 
-**macOS/Linux:**
+The server returns HTTP 202 and a job. Paste its 32-character `id` between the quotes and repeat the GET to check progress.
 
-```bash
-# Create and activate virtual environment
-python -m venv .venv
-source .venv/bin/activate
-
-# Run the automated installer
-python install.py
-
-# Start the application
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```sh
+id='0123456789abcdef0123456789abcdef'
+curl "$api/jobs/$id"
 ```
 
-Then open: [http://localhost:8000](http://localhost:8000)
+Once `status` is `completed`, download the subtitles.
 
----
-
-## 🐳 Run with Docker
-
-Build an optimized, secure container:
-
-```bash
-docker build -t transcriber .
-docker run --rm -p 8000:8000 transcriber
+```sh
+curl --fail "$api/jobs/$id/export?format=srt" -o clip.srt
 ```
 
-**For GPU Support (NVIDIA):**
-Ensure [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/overview.html) is installed.
+See the [API contract](docs/features/subtitle-studio.md) for URL imports, transcript revisions and WebSocket events.
 
-```bash
-docker run --rm --gpus all -p 8000:8000 transcriber
-```
+## Configuration
 
----
+Optionally copy [`.env.example`](.env.example) to `.env` in the directory where you start the app. Docker does not read that file: set the variables under `environment:` in `docker-compose.yml`.
 
-## 📖 Usage
+| Variable | Default | Options or purpose |
+| --- | --- | --- |
+| `STORAGE_DIR` | `storage` in a source checkout, otherwise `~/.transcriber` | Media and transcripts |
+| `WHISPER_MODEL` | `base` | `tiny`, `base`, `small`, `medium`, `large-v3`, `large-v3-turbo` |
+| `TRANSCRIPTION_DEVICE` | `auto` | `auto`, `cuda`, `cpu` |
+| `ENGINE` | `faster-whisper` | For openai-whisper, install the `openai` extra and set `ENGINE=openai` |
+| `MAX_UPLOAD_MB` | `4096` | Upload limit in MB |
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` | Comma-separated host names |
 
-1. **Home:** Paste a YouTube link or drag & drop an audio/video file.
-2. **Process:** Watch the real-time progress bar as the AI processes your media.
-3. **Result:** View the transcript instantly and download it as `.txt`.
-4. **History:** Access your past transcriptions anytime.
+## FAQ
 
-**Key Endpoints:**
+### How do I get subtitles from a YouTube video?
 
-* `GET /` → Web Interface
-* `POST /transcribe/youtube` → Start YouTube job
-* `POST /transcribe/upload` → Start File job
-* `WS /ws/progress/{task_id}` → Real-time status stream
+Paste the video link, start transcription and review the captions before exporting SRT. Only the selected video is imported, even with a playlist in the URL.
 
----
+### Why won't my video link import?
 
-## 🧪 Testing
+YouTube and some other sites require Deno or Node for yt-dlp. The Windows program and Docker include Deno. For direct file URLs or sites without a dedicated extractor, upload the file instead.
 
-The project uses `pytest` with extensive mocking to ensure stability without downloading large models/files during tests.
+### Can I transcribe audio offline?
 
-```bash
-pytest
-```
+Yes, once the chosen model is downloaded. Local files stay on your machine. The interface has no telemetry, remote fonts or CDN dependencies. Links need internet access.
 
----
+### Can I run Whisper without a GPU?
 
-## 🤝 Contributing
+Yes. Without a usable NVIDIA GPU the CPU is used automatically. Forcing `cuda` reports an error if CUDA is unavailable.
 
-We love open source! 💜  
-Feel free to open an issue or submit a PR.
+### How do I fix subtitles that appear too late?
 
-1. Fork the repo.
-2. Create a branch: `git checkout -b feature/amazing-idea`.
-3. Commit changes: `git commit -m 'Add amazing idea'`.
-4. Push to branch: `git push origin feature/amazing-idea`.
-5. Open a Pull Request.
+Shift all captions earlier for a constant delay. For one line, pause at the first word and set the start from the playhead.
 
----
+### Why can't I export an old transcript as SRT?
 
-## 🧩 Troubleshooting
+Older TXT files remain in the library without timestamps. Transcribe the media again to get timed SRT or VTT captions.
 
-* **FFmpeg Error:** The app requires FFmpeg. The `install.py` script attempts to download it automatically. If it fails, you may need to install FFmpeg manually and add it to your system's PATH.
-* **Slow Transcription / CPU instead of GPU:** If you have an NVIDIA GPU but the app is still using the CPU, it's likely that pip installed the CPU-only version of PyTorch. Run the included setup script to force-install the CUDA version:
-  ```bash
-  python install.py
-  ```
-* **WebSocket Error:** If behind a proxy (Nginx/Apache), ensure WebSocket upgrades are allowed.
+## Limits
 
----
+- No speaker labels or burned-in captions. Export a separate subtitle file.
+- No login. Keep the server on `127.0.0.1` unless you put it behind a reverse proxy with authentication, and add its public host name to `ALLOWED_HOSTS`.
+- You are responsible for having the right to use linked media.
 
-## 📜 License
+## Contributing
 
-Distributed under the MIT License. See [LICENSE](./LICENSE) for more information.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and checks. Include a regression test with bug fixes.
 
----
+## License
+
+[MIT](LICENSE)
