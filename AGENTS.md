@@ -1,9 +1,10 @@
 # Working in this repository
 
-Transcriber is a local web app: file or video link, Whisper transcript, caption editor, SRT/VTT.
-Its main audience is content creators; it must also stay easy to self-host and to script.
+Transcriber is a local web app that turns audio, video and links into text with Whisper.
+Text is the main result. YouTube import, the editor and SRT/VTT subtitles are features around it, so
+screens and documents lead with the transcript. It must stay easy to open, to self-host and to script.
 
-Read [docs/features/subtitle-studio.md](docs/features/subtitle-studio.md) first. It holds the
+Read [docs/features/transcription.md](docs/features/transcription.md) first. It holds the
 requirements, the job states and the API contract. Decisions are in [docs/decisions](docs/decisions).
 
 ## Map
@@ -14,7 +15,7 @@ requirements, the job states and the API contract. Decisions are in [docs/decisi
 | `transcriber/services/jobs.py` | Job store and the single worker |
 | `transcriber/services/engine.py` | faster-whisper (default) and openai-whisper (extra) |
 | `transcriber/services/media.py` | yt-dlp downloads and the private address guard |
-| `transcriber/services/subtitles.py` | Reflow and export, no input or output |
+| `transcriber/services/subtitles.py` | Text and subtitle export, reflow; no input or output |
 | `transcriber/routers` | REST API, WebSocket and page shells |
 | `packaging/windows.py` | Entry point of `Transcriber.exe` |
 | `transcriber/static`, `transcriber/templates` | Plain ES modules, CSS and Jinja2; no build step |

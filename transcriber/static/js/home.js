@@ -1,5 +1,4 @@
 import { api, upload, watch } from "./api.js";
-import { Ribbon } from "./ribbon.js";
 import {
   $, announce, confirmCancel, el, errorLine, formatBytes, formatDate, formatDuration, icon, isActive, knowModels, modelSize, plural,
   showProgress, statusLabel, statusText, sync, syncRows, toast,
@@ -101,7 +100,7 @@ function optionsChanged() {
   const turbo = translate.checked && /turbo/.test(model ?? "");
   $("#translate-hint").textContent = turbo
     ? "The turbo model was not trained to translate. Choose another model."
-    : translate.checked ? "English captions, whatever the spoken language." : "Off: captions stay in the spoken language.";
+    : translate.checked ? "English text, whatever the spoken language." : "Off: the text stays in the spoken language.";
   $("#summary").textContent = info
     ? [language.value ? language.selectedOptions[0].text : "Language detected", `${info.label} model`,
       translate.checked ? "translated to English" : null, info.downloaded ? null : `downloads ${modelSize(info) || "the model"} first`].filter(Boolean).join(", ")
@@ -248,11 +247,10 @@ function queueRow(job) {
 }
 
 function recentRow(job) {
-  const facts = job.status === "completed" ? [plural(job.segment_count, job.timed ? "caption" : "line")] : [];
   return el("div", { class: "queue-item" },
     el("a", { href: `/jobs/${job.id}`, dir: "auto" }, job.title),
     el("div", { class: "line" }, statusLabel(job),
-      ...facts.map((fact) => el("span", {}, fact)), el("span", {}, formatDate(job.finished_at ?? job.created_at))));
+      job.duration ? el("span", {}, formatDuration(job.duration)) : null, el("span", {}, formatDate(job.finished_at ?? job.created_at))));
 }
 
 function renderQueue() {
@@ -270,13 +268,6 @@ function renderQueue() {
   // The job someone was on just finished: follow it to the other list.
   if (focused && !rows.has(focused)) $(`#recent [data-id="${CSS.escape(focused)}"] a`)?.focus({ preventScroll: true });
 }
-
-// Three blocks of teaching data for the empty queue.
-new Ribbon($("#example")).set([
-  { start: 0, end: 18, kind: "ok" }, { start: 19, end: 27, kind: "ok" }, { start: 27, end: 32, kind: "fast" },
-  { start: 34, end: 50, kind: "ok" }, { start: 50, end: 72, kind: "long" }, { start: 73, end: 82, kind: "ok" },
-  { start: 82, end: 90, kind: "overlap" }, { start: 90, end: 100, kind: "ok" },
-], 100);
 
 loadSystem().catch((error) => {
   $("#models").replaceChildren(errorLine(error.message));

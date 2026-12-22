@@ -24,7 +24,7 @@ node --test tests/js/*.test.mjs     # Node 22 or newer
 - Tests use a fake engine and a fake downloader: they need no model and no network.
 - A bug fix comes with a test that fails without it.
 - The server and the interface meet at the API described in
-  [docs/features/subtitle-studio.md](docs/features/subtitle-studio.md). Change that file in the
+  [docs/features/transcription.md](docs/features/transcription.md). Change that file in the
   same pull request as the API.
 - Add user-visible changes to `CHANGELOG.md`.
 

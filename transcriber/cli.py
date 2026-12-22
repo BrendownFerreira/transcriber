@@ -25,7 +25,7 @@ def open_when_ready(host: str, port: int) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="transcriber", description="Local subtitle studio.")
+    parser = argparse.ArgumentParser(prog="transcriber", description="Audio, video and links to text, on your computer.")
     parser.add_argument("--host", default="127.0.0.1", help="address to listen on")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser")

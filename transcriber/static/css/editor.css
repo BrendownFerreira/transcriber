@@ -163,6 +163,7 @@ body.is-editor { height: 100dvh; overflow: hidden auto; }
   .editor-title .rename .input { flex: 1 1 8rem; width: auto; }
   .editor-title:has(.rename) > button { display: none; }
   .editor-tools { width: 100%; }
+  #to-text { padding: 0 0.5rem; }
   .editor-tools [data-cmd="shift"], .editor-tools > [data-cmd="reflow"] { display: none; }
   .menu .narrow-only { display: flex !important; }
   .editor-tools .btn-quiet { min-width: var(--control); }

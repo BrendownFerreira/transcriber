@@ -50,8 +50,8 @@
       </div>
       <div class="field">
         <span class="label" id="translate-title">Translation</span>
-        <label class="check"><input type="checkbox" id="translate" form="new-job"> <span>Translate the captions to English</span></label>
-        <p class="hint" id="translate-hint">Off: captions stay in the spoken language.</p>
+        <label class="check"><input type="checkbox" id="translate" form="new-job"> <span>Translate to English</span></label>
+        <p class="hint" id="translate-hint">Off: the text stays in the spoken language.</p>
       </div>
     </div>
     <fieldset>
@@ -68,13 +68,11 @@
       <div class="queue-head"><h2 id="queue-title">Queue</h2><span class="hint" id="queue-count"></span></div>
       <div class="queue-list" id="queue"></div>
       <div class="queue-empty" id="queue-empty" hidden>
-        <p>Nothing is running. Finished captions line up on a ribbon like this one, and its colours show what to fix:</p>
-        <div class="ribbon" id="example" role="img" aria-label="Example ribbon with good, fast, long and overlapping captions"></div>
+        <p>Nothing is running. When a transcription finishes, you can:</p>
         <ul class="legend">
-          <li><span class="swatch" data-kind="ok">{{ icon("check") }}</span>Good to publish</li>
-          <li><span class="swatch" data-kind="fast">{{ icon("fast") }}</span>Too fast to read</li>
-          <li><span class="swatch" data-kind="long">{{ icon("long") }}</span>Too long for the screen</li>
-          <li><span class="swatch" data-kind="overlap">{{ icon("overlap") }}</span>Overlaps the next one</li>
+          <li>{{ icon("copy") }}Read, copy or save the text</li>
+          <li>{{ icon("pencil") }}Correct it while you listen</li>
+          <li>{{ icon("download") }}Export subtitles, if you need them</li>
         </ul>
       </div>
     </section>

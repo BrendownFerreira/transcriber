@@ -44,19 +44,26 @@
     <div id="stopped-problem"></div>
   </div>
 
-  <div class="page job-state" id="view-plain" hidden>
-    <h1 data-title dir="auto"></h1>
-    <p class="hint">This transcript comes from an older version, which kept no times. You can read, copy and export the text. To get captions, transcribe the file again.</p>
-    <div class="actions">
-      <a class="btn btn-primary" id="plain-export" download>{{ icon("download") }}Export TXT</a>
-      <button class="btn" type="button" id="plain-copy">{{ icon("copy") }}Copy text</button>
+  <div class="page job-state" id="view-text" hidden>
+    <div>
+      <h1 data-title dir="auto"></h1>
+      <p class="hint" id="text-facts"></p>
     </div>
-    <article class="plain-text" id="plain"></article>
+    <p class="hint" id="text-old">This transcript comes from an older version, which kept no times. You can read, copy and export the text. To edit it or get subtitles, transcribe the file again.</p>
+    <div class="actions">
+      <button class="btn btn-primary" type="button" id="text-copy">{{ icon("copy") }}Copy text</button>
+      <button class="btn" type="button" id="text-export">{{ icon("download") }}Export</button>
+      <div class="menu" id="text-export-menu" popover></div>
+      <a class="btn" id="to-editor" href="?view=editor">{{ icon("pencil") }}Edit and subtitles</a>
+    </div>
+    <p id="text-empty" hidden>No speech was found. Transcribe the file again with another model or language.</p>
+    <article class="plain-text" id="text" aria-label="Transcript"></article>
   </div>
 
   <div class="editor" id="editor" hidden>
     <header class="editor-head">
       <div class="editor-title">
+        <a class="btn btn-quiet" id="to-text" href="/jobs/{{ job_id }}" title="Back to the text">{{ icon("file") }}<span>Text</span></a>
         <h1 data-title dir="auto"></h1>
         <button class="btn btn-quiet btn-icon" type="button" data-cmd="rename" title="Rename" aria-label="Rename">{{ icon("pencil") }}</button>
         <button class="save" type="button" id="save" data-cmd="save" data-state="saved" title="Save now"><span id="save-text">Saved</span></button>

@@ -775,6 +775,11 @@ export function openEditor(job, transcript) {
     return ok;
   }));
   wireMenu($("#export-button"), $("#export-menu"));
+  $("#to-text").addEventListener("click", async (e) => {
+    if (!dirty() || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    if (await flush()) location.assign(e.target.closest("a").href);
+  });
 
   setSave("saved", "Saved");
   changed();

@@ -32,6 +32,21 @@ def test_txt_and_untimed():
         subtitles.export(transcript, "vtt")
 
 
+def test_txt_is_running_text_in_paragraphs():
+    segments = [
+        seg("Hello\nthere,", 0, 1, "a"),
+        seg("friend.", 1.2, 2, "b"),
+        seg("After a pause.", 5, 6, "c"),
+        seg("x" * 400 + ".", 6, 7, "d"),
+        seg("Next.", 7, 8, "e"),
+    ]
+    text = subtitles.export({"timed": True, "segments": segments}, "txt")
+    long = "After a pause. " + "x" * 400 + "."
+    assert text == f"Hello there, friend.\n\n{long}\n\nNext.\n"
+    assert subtitles.to_txt([seg("会议", 0, 1, "a"), seg("记录", 1, 2, "b")]) == "会议记录\n"
+    assert subtitles.to_txt([]) == ""
+
+
 @pytest.mark.parametrize(
     "segments",
     [

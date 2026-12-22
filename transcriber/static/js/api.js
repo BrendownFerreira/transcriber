@@ -32,6 +32,11 @@ export async function api(path, { method = "GET", json } = {}) {
 }
 
 export const exportUrl = (id, format) => `${BASE}/jobs/${id}/export?format=${format}`;
+export async function exportText(id) {
+  const response = await fetch(exportUrl(id, "txt")).catch(() => { throw new ApiError("offline", OFFLINE); });
+  if (!response.ok) throw toError(response.status, await response.json().catch(() => null));
+  return response.text();
+}
 export const mediaUrl = (id) => `${BASE}/jobs/${id}/media`;
 
 // XMLHttpRequest because fetch cannot report upload progress.

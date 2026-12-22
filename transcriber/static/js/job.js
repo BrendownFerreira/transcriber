@@ -1,7 +1,7 @@
-import { api, exportUrl, watch } from "./api.js";
+import { api, exportText, watch } from "./api.js";
 import {
-  $, announce, confirmCancel, confirmDelete, el, errorLine, formatDuration, isActive, knowModels, languageName, modelSize, showProgress,
-  statusText, toast,
+  $, announce, confirmCancel, confirmDelete, el, errorLine, exportLinks, formatDuration, isActive, knowModels, languageName, modelSize, showProgress,
+  statusText, toast, wireMenu,
 } from "./ui.js";
 
 const id = $("#job").dataset.id;
@@ -57,7 +57,7 @@ function explain() {
     const size = model && modelSize(model) ? `, about ${modelSize(model)}` : "";
     return `The first run with the ${modelName()} model downloads it${size}. Later runs start right away and work offline.`;
   }
-  return "The captions open here when the whole file is done. You can close this page: the work goes on.";
+  return "The text opens here when the whole file is done. You can close this page: the work goes on.";
 }
 
 function progress() {
@@ -91,9 +91,9 @@ function stopped() {
 async function finished() {
   opened = true;
   try {
-    const transcript = await api(`/jobs/${id}/transcript`);
     document.title = `${job.title} - Transcriber`;
-    if (!transcript.timed) return plain(transcript);
+    if (!job.timed || new URLSearchParams(location.search).get("view") !== "editor") return await text();
+    const transcript = await api(`/jobs/${id}/transcript`);
     const { openEditor } = await import("./editor.js");
     show("editor"); // measured by the editor, so it is visible first
     editor = openEditor(job, transcript);
@@ -104,15 +104,30 @@ async function finished() {
   }
 }
 
-function plain({ segments }) {
-  $("#plain").replaceChildren(...segments.map((s) => el("p", { dir: "auto" }, s.text)));
-  $("#plain-export").href = exportUrl(id, "txt");
-  $("#plain-copy").onclick = async () => {
-    await navigator.clipboard.writeText(segments.map((s) => s.text).join("\n"));
-    toast("Text copied");
-  };
-  show("view-plain");
+async function text() {
+  const content = await exportText(id);
+  $("#text").replaceChildren(...content.split(/\n+/).filter(Boolean).map((line) => el("p", { dir: "auto" }, line)));
+  $("#text-facts").textContent = [
+    job.duration && formatDuration(job.duration),
+    job.language && languageName(job.language),
+    job.options.task === "translate" && "translated to English",
+  ].filter(Boolean).join(", ");
+  $("#text-export-menu").replaceChildren(...exportLinks(job));
+  $("#text-old").hidden = job.timed;
+  $("#to-editor").hidden = !job.timed;
+  $("#text-empty").hidden = Boolean(content);
+  $("#text-copy").disabled = !content;
+  show("view-text");
 }
+$("#text-copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText([...$("#text").children].map((p) => p.textContent).join(job.timed ? "\n\n" : "\n"));
+    toast("Text copied");
+  } catch {
+    toast("The browser blocked the copy. Select the text or export it as TXT.");
+  }
+});
+wireMenu($("#text-export"), $("#text-export-menu"));
 
 function update(next) {
   job = next;

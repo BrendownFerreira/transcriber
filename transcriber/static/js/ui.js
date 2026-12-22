@@ -197,9 +197,9 @@ export function wireMenu(button, menu) {
 }
 
 const FORMATS = [
+  ["txt", "Text in paragraphs"],
   ["srt", "Subtitles for YouTube and most editors"],
   ["vtt", "Subtitles for the web"],
-  ["txt", "Text only"],
   ["json", "Times and words, for scripts"],
 ];
 

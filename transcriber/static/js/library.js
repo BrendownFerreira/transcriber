@@ -39,7 +39,6 @@ function facts(job) {
   const language = job.language && languageName(job.language);
   return [
     job.duration && formatDuration(job.duration),
-    job.status === "completed" && plural(job.segment_count, job.timed ? "caption" : "line"),
     language,
     job.options.task === "translate" && "translated to English",
     job.source.type === "legacy" && "from an older version, text only",

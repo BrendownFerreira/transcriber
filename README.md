@@ -3,7 +3,7 @@
   <img src="docs/assets/logo-lockup-light.svg" width="377" alt="Transcriber">
 </picture>
 
-Turn a file or YouTube link into subtitles with local Whisper transcription, edit them alongside the video, and export SRT or VTT.
+Turn audio, video and YouTube links into text with Whisper, on your own computer. Read it, copy it, correct it while you listen, and export subtitles when you need them.
 
 [![Tests](https://github.com/BrendownFerreira/transcriber/actions/workflows/test.yml/badge.svg)](https://github.com/BrendownFerreira/transcriber/actions/workflows/test.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -12,7 +12,7 @@ Turn a file or YouTube link into subtitles with local Whisper transcription, edi
 
 [Português do Brasil](README.pt-BR.md)
 
-![A misheard word is replaced, the captions are reflowed until every check is green, and an SRT is exported](docs/assets/demo.gif)
+![A recording is added, its progress reaches the end, the text opens and is copied, and the export menu offers TXT, SRT, VTT and JSON](docs/assets/demo.gif)
 
 ## Quick start
 
@@ -27,23 +27,29 @@ uvx --from git+https://github.com/BrendownFerreira/transcriber transcriber
 
 Either way, your browser opens at `http://127.0.0.1:8000`. Choose a short recording.
 The first run downloads the selected model (141 MB for `base`).
-When the job finishes, play the recording, correct a caption and export **SRT**.
+When the job finishes, its text opens, ready to copy or save as TXT.
 
 ## What you can do
 
-- Queue audio, video or supported links. Pick a language and model or translate speech into English.
-- Split a caption at the cursor, merge it with the next one or set its end to the playback position.
-- Check overlaps and reading speed. Rewrap captions for YouTube (42 characters × 2 lines) or Shorts/Reels (18 × 1).
-- Replace a misspelled name throughout. Edits save automatically, and you can restore the original.
-- Export SRT or VTT for video, TXT for a document or JSON for further processing.
+- **Transcribe files:** interviews, classes, meetings, podcasts and videos. Add several and they run one after another.
+- **Transcribe links:** paste a YouTube video or another site supported by yt-dlp.
+- **Choose how:** pick the language and the model, or translate speech into English.
+- **Use the text:** read it in paragraphs, copy it, or export TXT for a document and JSON for scripts.
+- **Correct it while you listen:** each line plays from its place in the recording. Replace a misspelled name throughout, and restore the original if you need it.
+- **Make subtitles:** export SRT or VTT. Split, merge and retime lines, and rewrap them for YouTube or Shorts/Reels.
+- **Keep everything:** the library stores the media and text on your computer, with search.
+
+![Finished transcript as running text, with buttons to copy, export and edit it](docs/assets/screenshots/transcript.png)
 
 ![File and link inputs, language and model options, and the live queue](docs/assets/screenshots/new.png)
+
+The editor, for corrections and subtitles:
 
 ![Dark editor with the current caption over the video, cyan marks on lines that are too long, and a ribbon of colored captions along the bottom](docs/assets/screenshots/editor-dark.png)
 
 ![Library with a search field, status filter and export actions for saved jobs](docs/assets/screenshots/library.png)
 
-<img src="docs/assets/screenshots/mobile.png" width="280" alt="Editor on a phone, with the player, the caption ribbon and the list">
+<img src="docs/assets/screenshots/mobile.png" width="280" alt="Transcript on a phone, with the text below the copy, export and edit buttons">
 
 ## Install options
 
@@ -69,7 +75,7 @@ There is no PyPI release or published container image yet.
 
 | | |
 | --- | --- |
-| Your media and captions | `.transcriber` in your user folder, or `storage/` in a source checkout. The **System** page shows the exact place. |
+| Your media and transcripts | `.transcriber` in your user folder, or `storage/` in a source checkout. The **System** page shows the exact place. |
 | Whisper models | `.cache/huggingface` in your user folder. Other AI tools can share it. |
 | Update | Download the program again, run `pipx install --force git+https://github.com/BrendownFerreira/transcriber`, or `git pull` and `docker compose up -d --build` |
 | Remove | Delete the program or run `pipx uninstall transcriber`, then delete the folders above if you no longer want what is in them |
@@ -78,7 +84,7 @@ There is no PyPI release or published container image yet.
 
 1. The local server queues your file or downloads a single video with yt-dlp when its turn comes.
 2. One worker runs faster-whisper on your CPU or GPU and saves the media and timed transcript together.
-3. The editor follows playback and exports the saved corrections with their timings.
+3. The text opens in paragraphs. The editor keeps the times of each line, so the same transcript also becomes subtitles.
 
 ## API
 
@@ -96,13 +102,13 @@ id='0123456789abcdef0123456789abcdef'
 curl "$api/jobs/$id"
 ```
 
-Once `status` is `completed`, download the subtitles.
+Once `status` is `completed`, download the text. Use `srt`, `vtt` or `json` for the other formats.
 
 ```sh
-curl --fail "$api/jobs/$id/export?format=srt" -o clip.srt
+curl --fail "$api/jobs/$id/export?format=txt" -o clip.txt
 ```
 
-See the [API contract](docs/features/subtitle-studio.md) for URL imports, transcript revisions and WebSocket events.
+See the [API contract](docs/features/transcription.md) for URL imports, transcript revisions and WebSocket events.
 
 ## Configuration
 
@@ -119,9 +125,13 @@ Optionally copy [`.env.example`](.env.example) to `.env` in the directory where 
 
 ## FAQ
 
-### How do I get subtitles from a YouTube video?
+### How do I transcribe a YouTube video to text?
 
-Paste the video link, start transcription and review the captions before exporting SRT. Only the selected video is imported, even with a playlist in the URL.
+Paste the video link and press **Transcribe**. The text opens when it is done. Only the selected video is imported, even with a playlist in the URL.
+
+### Can I get subtitles too?
+
+Yes. Every new transcript keeps its times: choose **Export**, then SRT or VTT. To adjust lines first, open **Edit and subtitles**.
 
 ### Why won't my video link import?
 
@@ -141,11 +151,11 @@ Shift all captions earlier for a constant delay. For one line, pause at the firs
 
 ### Why can't I export an old transcript as SRT?
 
-Older TXT files remain in the library without timestamps. Transcribe the media again to get timed SRT or VTT captions.
+Older TXT files remain in the library without timestamps. Transcribe the media again to get SRT or VTT.
 
 ## Limits
 
-- No speaker labels or burned-in captions. Export a separate subtitle file.
+- No speaker labels. Subtitles are exported as a separate file, not burned into the video.
 - No login. Keep the server on `127.0.0.1` unless you put it behind a reverse proxy with authentication, and add its public host name to `ALLOWED_HOSTS`.
 - You are responsible for having the right to use linked media.
 

@@ -24,7 +24,8 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Caption editor with timed segments and word timestamps, and export to SRT, VTT, TXT and JSON.
+- The whole transcript opens as text in paragraphs, with copy and export to TXT, SRT, VTT and JSON.
+- An editor to correct the text while listening, and to adjust lines and times for subtitles.
 - A job queue with cancel, retry and recovery after a restart.
 - Choice of language, model and translation per job.
 - Media is kept after transcription, so it can be played while editing.

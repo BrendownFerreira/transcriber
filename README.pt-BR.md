@@ -3,7 +3,7 @@
   <img src="docs/assets/logo-lockup-light.svg" width="377" alt="Transcriber">
 </picture>
 
-Crie legendas a partir de um arquivo ou link do YouTube com o Whisper local, revise o texto enquanto assiste ao vídeo e exporte em SRT ou VTT.
+Transforme áudios, vídeos e links do YouTube em texto com o Whisper, no seu próprio computador. Leia, copie, corrija enquanto ouve e exporte legendas quando precisar.
 
 [![Tests](https://github.com/BrendownFerreira/transcriber/actions/workflows/test.yml/badge.svg)](https://github.com/BrendownFerreira/transcriber/actions/workflows/test.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -12,7 +12,7 @@ Crie legendas a partir de um arquivo ou link do YouTube com o Whisper local, rev
 
 [English](README.md)
 
-![Uma palavra transcrita errado é corrigida, as legendas são reorganizadas até todas ficarem verdes e o SRT é exportado](docs/assets/demo.gif)
+![Uma gravação é adicionada, o progresso chega ao fim, o texto abre e é copiado, e o menu de exportação oferece TXT, SRT, VTT e JSON](docs/assets/demo.gif)
 
 ## Início rápido
 
@@ -27,23 +27,29 @@ uvx --from git+https://github.com/BrendownFerreira/transcriber transcriber
 
 Nos dois casos, o navegador abre em `http://127.0.0.1:8000`. A interface está em inglês: escolha uma gravação curta e clique em **Transcribe**.
 No primeiro uso, o aplicativo baixa o modelo escolhido (141 MB para o `base`).
-Quando a transcrição terminar, ouça a gravação, corrija uma legenda e exporte em **Export > SRT**.
+Quando a transcrição terminar, o texto abre, pronto para copiar ou salvar em TXT.
 
 ## O que dá para fazer
 
-- Coloque áudios, vídeos ou links compatíveis na fila. Escolha o idioma e o modelo ou traduza a fala para o inglês.
-- Divida uma legenda na posição do cursor, junte-a à próxima ou marque o fim no ponto atual da reprodução.
-- Confira sobreposições e velocidade de leitura. Ajuste as quebras para o YouTube (2 linhas de 42 caracteres) ou Shorts/Reels (1 linha de 18).
-- Corrija um nome em todo o texto. As alterações são salvas automaticamente e você pode restaurar o original.
-- Exporte em SRT ou VTT para o vídeo, TXT para um documento ou JSON para processar os dados.
+- **Transcrever arquivos:** entrevistas, aulas, reuniões, podcasts e vídeos. Adicione vários e eles são processados um após o outro.
+- **Transcrever links:** cole um vídeo do YouTube ou de outro site compatível com o yt-dlp.
+- **Escolher como:** defina o idioma e o modelo, ou traduza a fala para o inglês.
+- **Usar o texto:** leia em parágrafos, copie ou exporte em TXT para um documento e em JSON para scripts.
+- **Corrigir enquanto ouve:** cada linha toca a partir do seu ponto na gravação. Corrija um nome no texto inteiro e restaure o original se precisar.
+- **Fazer legendas:** exporte em SRT ou VTT. Divida, junte e ajuste os tempos das linhas, e refaça as quebras para o YouTube ou Shorts/Reels.
+- **Guardar tudo:** a biblioteca mantém a mídia e o texto no seu computador, com busca.
+
+![Transcrição pronta em texto corrido, com botões para copiar, exportar e editar](docs/assets/screenshots/transcript.png)
 
 ![Opções de arquivo ou link, idioma e modelo, com a fila em andamento](docs/assets/screenshots/new.png)
+
+O editor, para correções e legendas:
 
 ![Editor escuro com a legenda atual sobre o vídeo, marcas em ciano nas linhas longas demais e uma faixa de legendas coloridas embaixo](docs/assets/screenshots/editor-dark.png)
 
 ![Biblioteca com busca, filtro de status e opções de exportação das transcrições salvas](docs/assets/screenshots/library.png)
 
-<img src="docs/assets/screenshots/mobile.png" width="280" alt="Editor no celular, com o vídeo, a faixa de legendas e a lista">
+<img src="docs/assets/screenshots/mobile.png" width="280" alt="Transcrição no celular, com o texto abaixo dos botões de copiar, exportar e editar">
 
 ## Opções de instalação
 
@@ -69,7 +75,7 @@ Ainda não há pacote no PyPI nem imagem de contêiner publicada.
 
 | | |
 | --- | --- |
-| Mídias e legendas | `.transcriber` na sua pasta de usuário, ou `storage/` no repositório clonado. A página **System** mostra o local exato. |
+| Mídias e transcrições | `.transcriber` na sua pasta de usuário, ou `storage/` no repositório clonado. A página **System** mostra o local exato. |
 | Modelos do Whisper | `.cache/huggingface` na sua pasta de usuário. Outras ferramentas de IA podem usar a mesma pasta. |
 | Atualizar | Baixe o programa de novo, rode `pipx install --force git+https://github.com/BrendownFerreira/transcriber` ou use `git pull` e `docker compose up -d --build` |
 | Remover | Apague o programa ou rode `pipx uninstall transcriber`. Depois, apague as pastas acima se não quiser mais o conteúdo delas |
@@ -78,7 +84,7 @@ Ainda não há pacote no PyPI nem imagem de contêiner publicada.
 
 1. O servidor local coloca o arquivo na fila ou baixa um único vídeo com o yt-dlp quando chega a vez do link.
 2. O faster-whisper processa um item por vez na CPU ou GPU. O servidor guarda a mídia junto com a transcrição e os tempos.
-3. O editor acompanha a reprodução e exporta as correções salvas com os tempos de cada legenda.
+3. O texto abre em parágrafos. O editor guarda o tempo de cada linha, então a mesma transcrição também vira legenda.
 
 ## API
 
@@ -96,13 +102,13 @@ id='0123456789abcdef0123456789abcdef'
 curl "$api/jobs/$id"
 ```
 
-Quando o campo `status` indicar `completed`, baixe as legendas.
+Quando o campo `status` indicar `completed`, baixe o texto. Use `srt`, `vtt` ou `json` para os outros formatos.
 
 ```sh
-curl --fail "$api/jobs/$id/export?format=srt" -o clip.srt
+curl --fail "$api/jobs/$id/export?format=txt" -o clip.txt
 ```
 
-Consulte o [contrato da API](docs/features/subtitle-studio.md) para importar links, trabalhar com revisões e acompanhar eventos via WebSocket.
+Consulte o [contrato da API](docs/features/transcription.md) para importar links, trabalhar com revisões e acompanhar eventos via WebSocket.
 
 ## Configuração
 
@@ -119,9 +125,13 @@ Se quiser alterar os padrões, copie [`.env.example`](.env.example) para `.env` 
 
 ## Perguntas frequentes
 
-### Como criar legendas para um vídeo do YouTube?
+### Como transcrever um vídeo do YouTube em texto?
 
-Cole o link, inicie a transcrição e revise as legendas antes de exportar em SRT. Mesmo que o endereço inclua uma playlist, só o vídeo escolhido será importado.
+Cole o link e clique em **Transcribe**. O texto abre quando terminar. Mesmo que o endereço inclua uma playlist, só o vídeo escolhido será importado.
+
+### Dá para gerar legendas também?
+
+Sim. Toda transcrição nova guarda os tempos: escolha **Export** e depois SRT ou VTT. Para ajustar as linhas antes, abra **Edit and subtitles**.
 
 ### Por que o link do vídeo não funciona?
 
@@ -145,7 +155,7 @@ Os arquivos TXT antigos continuam na biblioteca sem marcações de tempo. Transc
 
 ## Limites
 
-- O aplicativo não identifica quem fala nem grava as legendas na imagem. Exporte as legendas em um arquivo separado.
+- O aplicativo não identifica quem fala. As legendas saem em um arquivo separado, não gravadas na imagem.
 - Não há login. Mantenha o servidor em `127.0.0.1`. Para expô-lo à rede, use um proxy reverso com autenticação e inclua o endereço público dele em `ALLOWED_HOSTS`.
 - É sua responsabilidade garantir que tem direito de usar a mídia importada por link.
 

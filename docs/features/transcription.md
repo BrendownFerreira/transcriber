@@ -1,4 +1,4 @@
-# Subtitle studio (1.0)
+# Transcription (1.0)
 
 Requirements and contract for the 1.0 rewrite. The API section is the source of truth between the server and the interface.
 
@@ -24,9 +24,12 @@ The review of the previous version, run against a live server, found:
 
 ## Goals
 
-1. A creator goes from link or file to a corrected `.srt` in one place.
-2. One-command install, without PyTorch by default; on Windows, one program to open.
-3. Everything on the page works offline, except importing links.
+Transcriber turns speech into text. Links, the editor and subtitles are features around that.
+
+1. Anyone goes from a file or link to text they can read, copy and save.
+2. The same transcript can be corrected and exported as subtitles, without a second tool.
+3. One-command install, without PyTorch by default; on Windows, one program to open.
+4. Everything on the page works offline, except importing links.
 
 Non-goals: speaker labels, burned-in captions, user accounts, cloud engines.
 
@@ -110,19 +113,24 @@ Errors always look like `{"error": {"code": "snake_case", "message": "one Englis
 |---|---|
 | `/` | New transcription (file or link, options) and the live queue |
 | `/library` | All jobs: search, status filter, rename, delete, export |
-| `/jobs/{id}` | Progress while running; caption editor when completed; failure with retry |
+| `/jobs/{id}` | Progress while running; the text when completed, with copy and export; failure with retry |
+| `/jobs/{id}?view=editor` | Editor for corrections and subtitles; transcripts without times show the text instead |
 | `/system` | Device, engine, models, storage, keyboard shortcuts, API link |
 | errors | 404 and 500 pages in the same system |
 
 `/history` redirects to `/library`. The server passes only `job_id` and `version` to templates; pages read data from the API.
 
-## Caption editor
+## Text
+
+The result opens as running text, the same as the `txt` export: lines joined into paragraphs, with a new one after 2 seconds of silence, or at the end of a sentence once a paragraph has 400 characters. Transcripts without times keep their lines.
+
+## Editor
 
 Player with the live caption over it, synchronized list, inline text editing, split at cursor, merge with next, insert, delete, start/end editing and nudging, set start/end from the playhead, shift all captions, find and replace, undo and redo, autosave with a visible state, restore original, reflow presets (YouTube 42 characters x 2 lines, Shorts/Reels 18 x 1), quality warnings: over 42 characters per line, over 2 lines, over 20 characters per second, under 0.7 s, over 7 s, overlap.
 
 ## Security
 
-Bound to `127.0.0.1` by default. `ALLOWED_HOSTS` (default `localhost,127.0.0.1,[::1]`) rejects DNS rebinding; state-changing requests and WebSockets with a foreign `Origin` get 403. Files are addressed by job id only, never by path or name. Links: `http`/`https` only, hosts that resolve to private or loopback addresses are refused, single video only. Upload limit `MAX_UPLOAD_MB` (4096), enforced while streaming. There is no login: exposing the app needs a reverse proxy with authentication.
+Bound to `127.0.0.1` by default. `ALLOWED_HOSTS` (default `localhost,127.0.0.1,[::1]`) rejects DNS rebinding; state-changing requests and WebSockets with a foreign `Origin` get 403. Files are addressed by job id only, never by path or name. Links: `http`/`https` only, hosts that resolve to private or loopback addresses are refused, single video only. Upload limit `MAX_UPLOAD_MB` (4096), enforced while streaming. The decoder accepts media formats only, so a playlist named as a video cannot make it open other files. There is no login: exposing the app needs a reverse proxy with authentication.
 
 ## Acceptance
 

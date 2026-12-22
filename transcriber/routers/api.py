@@ -1,4 +1,4 @@
-"""The /api/v1 contract (docs/features/subtitle-studio.md)."""
+"""The /api/v1 contract (docs/features/transcription.md)."""
 
 import asyncio
 import logging

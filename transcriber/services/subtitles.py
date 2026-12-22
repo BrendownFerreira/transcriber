@@ -15,6 +15,8 @@ FORMATS = {
     "json": "application/json",
 }
 SENTENCE_END = (".", "!", "?", "…", "。", "！", "？", "؟")
+PAUSE = 2.0  # seconds of silence that start a paragraph in TXT
+PARAGRAPH = 400  # characters after which the next sentence starts a paragraph
 ARROW = re.compile("-{2,}>")
 # Same ranges as NO_SPACE in static/js/captions.js: scripts written without spaces.
 NO_SPACE = r"\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uff60"
@@ -83,8 +85,25 @@ def to_vtt(segments: list[dict]) -> str:
     return "\n".join(blocks)
 
 
-def to_txt(segments: list[dict]) -> str:
-    return "".join(f"{text}\n" for _, _, text in _cues(segments))
+def _join(text: str, more: str) -> str:
+    bare = not text or re.match(f"[{NO_SPACE}]", text[-1]) or re.match(f"[{NO_SPACE}]", more)
+    return text + more if bare else f"{text} {more}"
+
+
+def to_txt(segments: list[dict], timed: bool = True) -> str:
+    """Running text in paragraphs. Without times, the lines stay as they were."""
+    if not timed:
+        return "".join(f"{text}\n" for _, _, text in _cues(segments))
+    paragraphs, last_end = [], 0.0
+    for start, end, text in _cues(segments):
+        last = paragraphs[-1] if paragraphs else ""
+        full = len(last) >= PARAGRAPH and last.endswith(SENTENCE_END)
+        if not last or full or start - last_end >= PAUSE:
+            paragraphs.append("")
+        for line in text.split("\n"):
+            paragraphs[-1] = _join(paragraphs[-1], line)
+        last_end = end
+    return "\n\n".join(paragraphs) + "\n" if paragraphs else ""
 
 
 def export(transcript: dict, fmt: str) -> str:
@@ -92,15 +111,16 @@ def export(transcript: dict, fmt: str) -> str:
         return json.dumps(transcript, ensure_ascii=False, indent=2)
     if fmt != "txt" and not transcript["timed"]:
         raise AppError("not_timed", "This transcript has no timing; export it as txt.", 409)
-    return {"srt": to_srt, "vtt": to_vtt, "txt": to_txt}[fmt](transcript["segments"])
+    if fmt == "txt":
+        return to_txt(transcript["segments"], transcript["timed"])
+    return {"srt": to_srt, "vtt": to_vtt}[fmt](transcript["segments"])
 
 
 def _tokens(seg: dict) -> list[dict]:
     """Split a segment into timed words; `space` says whether it is preceded by one."""
     text = ""
     for line in filter(None, (" ".join(line.split()) for line in seg["text"].split("\n"))):
-        bare = not text or re.match(f"[{NO_SPACE}]", text[-1]) or re.match(f"[{NO_SPACE}]", line)
-        text += line if bare else f" {line}"
+        text = _join(text, line)
     words = seg.get("words") or []
     if words and "".join("".join(w["text"].split()) for w in words) == text.replace(" ", ""):
         tokens, position = [], 0
