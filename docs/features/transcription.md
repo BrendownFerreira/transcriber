@@ -140,11 +140,11 @@ Tests cover each finding above, the job state machine, cancel, restart recovery,
 
 | Channel | Built by | When |
 |---|---|---|
-| `Transcriber.exe` in the `latest-build` pre-release | `.github/workflows/windows.yml` | every commit on `main` |
+| `Transcriber.exe` in the `latest-build` pre-release | `.github/workflows/test.yml` | every commit on `main` that passes all tests |
 | `Transcriber.exe` in a numbered release, and the container image | `.github/workflows/release.yml` | every `v*` tag |
-| Python package from the repository | pip, pipx or uv | on demand |
+| Python package from the repository | pip, pipx or uv, with Python 3.12 to 3.14 | on demand |
 
-The workflow opens the finished program and transcribes a sound with it before anything is published. Pull requests build and test it too, without publishing. See the [decision](../decisions/2026-12-22-windows-program.md).
+The workflow opens the finished program and transcribes a sound with it before anything is published. Other branches and pull requests build and test it too, without publishing. See the [decision](../decisions/2026-12-22-windows-program.md).
 
 ## Rollback
 

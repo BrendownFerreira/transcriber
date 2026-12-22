@@ -7,7 +7,7 @@ Turn audio, video and YouTube links into text with Whisper, on your own computer
 
 [![Tests](https://github.com/BrendownFerreira/transcriber/actions/workflows/test.yml/badge.svg)](https://github.com/BrendownFerreira/transcriber/actions/workflows/test.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
+![Python 3.12 to 3.14](https://img.shields.io/badge/python-3.12%20to%203.14-blue.svg)
 [![Stars](https://img.shields.io/github/stars/BrendownFerreira/transcriber)](https://github.com/BrendownFerreira/transcriber/stargazers)
 
 [Português do Brasil](README.pt-BR.md)
@@ -19,7 +19,7 @@ Turn audio, video and YouTube links into text with Whisper, on your own computer
 **Windows, nothing to install:** download [Transcriber.exe](https://github.com/BrendownFerreira/transcriber/releases/download/latest-build/Transcriber.exe) and open it.
 It is not signed yet, so Windows may warn you: choose **More info**, then **Run anyway**. Keep its window open while you work; close it to stop.
 
-**Any system,** with Python 3.10+, Git and [uv](https://docs.astral.sh/uv/) installed:
+**Any system,** with Python 3.12 to 3.14, Git and [uv](https://docs.astral.sh/uv/) installed:
 
 ```sh
 uvx --from git+https://github.com/BrendownFerreira/transcriber transcriber

@@ -1,6 +1,6 @@
 FROM denoland/deno:bin AS deno
 
-FROM python:3.12-slim
+FROM python:3.14-slim
 
 # "gpu" adds the CUDA libraries (see docker-compose.gpu.yml); "openai" adds openai-whisper.
 ARG EXTRAS=""

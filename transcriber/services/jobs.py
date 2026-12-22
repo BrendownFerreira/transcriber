@@ -11,7 +11,7 @@ import threading
 import time
 import uuid
 from collections import deque
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from ..core.config import Settings
@@ -26,11 +26,7 @@ JOB_ID = re.compile(r"[0-9a-f]{32}")
 
 
 def now(timestamp: float | None = None) -> str:
-    moment = (
-        datetime.now(timezone.utc)
-        if timestamp is None
-        else datetime.fromtimestamp(timestamp, timezone.utc)
-    )
+    moment = datetime.now(UTC) if timestamp is None else datetime.fromtimestamp(timestamp, UTC)
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -79,7 +75,7 @@ def new_record(job_id: str, title: str, source: dict, options: dict) -> dict:
         "created_at": created,
         "finished_at": None,
         "error": None,
-        "queued_at": datetime.now(timezone.utc).timestamp(),
+        "queued_at": datetime.now(UTC).timestamp(),
     }
 
 
@@ -347,7 +343,7 @@ class JobStore:
                 progress=0,
                 error=None,
                 finished_at=None,
-                queued_at=datetime.now(timezone.utc).timestamp(),
+                queued_at=datetime.now(UTC).timestamp(),
             )
             self._queue.append(job_id)
             self._changed(record)

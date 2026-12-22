@@ -21,6 +21,7 @@ uses [Semantic Versioning](https://semver.org/).
 - The server listens on `127.0.0.1` and answers only the host names in `ALLOWED_HOSTS`.
 - Links from sites without a dedicated yt-dlp extractor, including direct file URLs, are no
   longer downloaded. Upload the file instead.
+- Python 3.12, 3.13 or 3.14 is required. Python 3.10 is past its end of life and no longer gets new yt-dlp versions.
 
 ### Added
 
@@ -29,7 +30,7 @@ uses [Semantic Versioning](https://semver.org/).
 - A job queue with cancel, retry and recovery after a restart.
 - Choice of language, model and translation per job.
 - Media is kept after transcription, so it can be played while editing.
-- `Transcriber.exe` for Windows, which needs no Python. It is rebuilt on every commit to `main`.
+- `Transcriber.exe` for Windows, which needs no Python. It is rebuilt on every commit to `main` that passes the tests.
 - Docker Compose files, including one for NVIDIA GPUs, and a workflow that publishes a container image for each version tag.
 - `LICENSE` file (MIT).
 

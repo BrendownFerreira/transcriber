@@ -60,7 +60,8 @@ body = b"".join(
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
     env = {**os.environ, "STORAGE_DIR": folder, "TRANSCRIPTION_DEVICE": "cpu"}
     started = time.monotonic()
-    server = subprocess.Popen([sys.argv[1], "--no-browser", "--port", PORT], env=env)
+    program = os.path.abspath(sys.argv[1])
+    server = subprocess.Popen([program, "--no-browser", "--port", PORT], env=env)
     try:
         wait(120, lambda: call("/system"))
         print(f"ready in {time.monotonic() - started:.0f} s")

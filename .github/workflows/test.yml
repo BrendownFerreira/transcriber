@@ -1,12 +1,17 @@
 name: Tests
 
+# Every branch is tested. On main, the program is published only after every job here passes.
 on:
   push:
-    branches: [main]
+    branches: ["**", "!dependabot/**"]
   pull_request:
 
 permissions:
   contents: read
+
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   lint:
@@ -15,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - run: pip install "ruff==0.17.8"
       - run: ruff check .
       - run: ruff format --check .
@@ -25,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.10", "3.13"]
+        python: ["3.12", "3.14"]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -56,3 +61,31 @@ jobs:
       - run: docker exec -i transcriber python - < tests/smoke/decode_audio.py
       - if: failure()
         run: docker logs transcriber
+
+  windows:
+    uses: ./.github/workflows/windows.yml
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint, test, js, docker, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Transcriber-windows
+      - name: Replace the program in the pre-release
+        run: |
+          notes="Built from main at $GITHUB_SHA. For a stable version, use the newest numbered release."
+          if gh release view latest-build > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/latest-build" -f sha="$GITHUB_SHA" -F force=true
+            gh release edit latest-build --notes "$notes"
+            gh release upload latest-build Transcriber.exe --clobber
+          else
+            gh release create latest-build Transcriber.exe --prerelease --target "$GITHUB_SHA" \
+              --title "Latest build for Windows" --notes "$notes"
+          fi

@@ -7,7 +7,7 @@ Transforme áudios, vídeos e links do YouTube em texto com o Whisper, no seu pr
 
 [![Tests](https://github.com/BrendownFerreira/transcriber/actions/workflows/test.yml/badge.svg)](https://github.com/BrendownFerreira/transcriber/actions/workflows/test.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
+![Python 3.12 to 3.14](https://img.shields.io/badge/python-3.12%20to%203.14-blue.svg)
 [![Stars](https://img.shields.io/github/stars/BrendownFerreira/transcriber)](https://github.com/BrendownFerreira/transcriber/stargazers)
 
 [English](README.md)
@@ -19,7 +19,7 @@ Transforme áudios, vídeos e links do YouTube em texto com o Whisper, no seu pr
 **Windows, sem instalar nada:** baixe o [Transcriber.exe](https://github.com/BrendownFerreira/transcriber/releases/download/latest-build/Transcriber.exe) e abra.
 Ele ainda não tem assinatura digital, então o Windows pode exibir um aviso: escolha **Mais informações** e depois **Executar assim mesmo**. Deixe a janela aberta enquanto trabalha; feche-a para encerrar.
 
-**Qualquer sistema,** com o Python 3.10 ou superior, o Git e o [uv](https://docs.astral.sh/uv/) instalados:
+**Qualquer sistema,** com o Python 3.12 a 3.14, o Git e o [uv](https://docs.astral.sh/uv/) instalados:
 
 ```sh
 uvx --from git+https://github.com/BrendownFerreira/transcriber transcriber

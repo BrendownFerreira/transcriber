@@ -37,8 +37,6 @@ jobs:
 
   windows:
     uses: ./.github/workflows/windows.yml
-    permissions:
-      contents: write # its publish job asks for it, although it does not run for tags
 
   github-release:
     needs: [image, windows]

@@ -8,7 +8,7 @@ Most creators do not have Python, and a terminal is where they give up. YouTube 
 
 ## Decision
 
-PyInstaller packs the app, Python and Deno into one `Transcriber.exe`. Every commit on `main` rebuilds it, uses it to transcribe a sound, and replaces the file in the `latest-build` pre-release, so its download address never changes. Version tags attach the same program to their release.
+PyInstaller packs the app, Python and Deno into one `Transcriber.exe`. Every commit on `main` rebuilds it, uses it to transcribe a sound and, once all tests pass, replaces the file in the `latest-build` pre-release, so its download address never changes. Version tags attach the same program to their release.
 
 ## Alternatives
 
