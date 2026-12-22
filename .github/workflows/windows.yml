@@ -1,0 +1,64 @@
+name: Windows program
+
+# Every commit on main replaces the program in the "latest-build" pre-release.
+# release.yml calls this workflow for version tags.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install . pyinstaller pillow deno
+      - name: Build
+        shell: bash
+        run: |
+          pyinstaller --onefile --name Transcriber --icon transcriber/static/img/icon-512.png \
+            --collect-data transcriber --collect-data faster_whisper --collect-all yt_dlp_ejs \
+            --add-binary "$(python -c 'import deno; print(deno.find_deno_bin())');." \
+            packaging/windows.py
+      - run: python tests/smoke/windows_exe.py dist/Transcriber.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Transcriber-windows
+          path: dist/Transcriber.exe
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Transcriber-windows
+      - name: Replace the program in the pre-release
+        run: |
+          notes="Built from main at $GITHUB_SHA. For a stable version, use the newest numbered release."
+          if gh release view latest-build > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/latest-build" -f sha="$GITHUB_SHA" -F force=true
+            gh release edit latest-build --notes "$notes"
+            gh release upload latest-build Transcriber.exe --clobber
+          else
+            gh release create latest-build Transcriber.exe --prerelease --target "$GITHUB_SHA" \
+              --title "Latest build for Windows" --notes "$notes"
+          fi
