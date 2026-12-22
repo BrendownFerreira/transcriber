@@ -4,10 +4,32 @@ Transcriber is a local web app that turns audio, video and links into text with 
 Text is the main result. YouTube import, the editor and SRT/VTT subtitles are features around it, so
 screens and documents lead with the transcript. It must stay easy to open, to self-host and to script.
 
-Read [docs/features/transcription.md](docs/features/transcription.md) first. It holds the
-requirements, the job states and the API contract. Decisions are in [docs/decisions](docs/decisions).
+This file is a map. The explanations are in [docs](docs/README.md); read only what the task needs.
 
-## Map
+## Read before you change
+
+| You will change | Read |
+|---|---|
+| Jobs, the API, pages, the editor or exports | [transcription.md](docs/features/transcription.md) |
+| An engine or a model | [faster-whisper by default](docs/decisions/2026-12-21-faster-whisper-default.md) |
+| Python versions or dependencies | [Python versions](docs/decisions/2026-12-22-python-versions.md) |
+| `Transcriber.exe`, workflows or a release | [Windows program](docs/decisions/2026-12-22-windows-program.md) and [development.md](docs/development.md) |
+| Branches, merge, deploy | [development.md](docs/development.md) |
+
+## Update in the same commit
+
+| What changed | Update |
+|---|---|
+| API, job states, pages, security or distribution | [transcription.md](docs/features/transcription.md) |
+| Something users notice | [CHANGELOG.md](CHANGELOG.md) |
+| Install, settings or usage | [README.md](README.md) and [README.pt-BR.md](README.pt-BR.md), both |
+| A setting | [.env.example](.env.example) |
+| Supported Python versions | `pyproject.toml`, the test matrix, both READMEs and a new decision record |
+| How work is done or released | [development.md](docs/development.md) |
+| A choice that is costly to undo | A new `docs/decisions/YYYY-MM-DD-name.md`, listed in the [index](docs/README.md) |
+| Folders, commands or rules | This file |
+
+## Code
 
 | Path | Holds |
 |---|---|
@@ -44,8 +66,8 @@ node --test tests/js/*.test.mjs
 ## Rules
 
 - A bug fix comes with a test that fails without it.
-- A change to the API changes the contract document in the same commit. A change users notice goes in `CHANGELOG.md`.
-- A choice that is costly to undo gets a record in `docs/decisions/YYYY-MM-DD-name.md`.
+- Work on a branch and follow [development.md](docs/development.md). Pushing `main` publishes a program to users: ask the maintainer first, every time.
+- Commits, pull requests and releases carry only their author's name, with no line crediting a tool.
 - Files are reached by job id, never by a path or name from the request.
 - Every outgoing request for a user's link goes through the address guard in `media.py`.
 - The page loads nothing from other hosts: no CDN, remote font or telemetry.

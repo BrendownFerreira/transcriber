@@ -28,8 +28,7 @@ node --test tests/js/*.test.mjs     # Node 22 or newer
   same pull request as the API.
 - Add user-visible changes to `CHANGELOG.md`.
 
-## Releasing
+## After that
 
-Set `__version__` in `transcriber/__init__.py`, date the changelog entry, then push a `vX.Y.Z` tag.
-The tag publishes the container image and a release with `Transcriber.exe`. Every commit on `main` also
-replaces the program in the `latest-build` pre-release.
+Open the pull request against `main`. The tests run on Windows, Linux and macOS, and a maintainer merges it.
+The whole path, including releases, is in [docs/development.md](docs/development.md).
