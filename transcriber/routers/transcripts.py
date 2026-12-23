@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..core.errors import AppError
 from ..services import subtitles
 from ..services.jobs import JobStore
 from ..services.media import MEDIA_TYPES
@@ -84,9 +85,18 @@ def attachment(title: str, ext: str) -> str:
 
 @router.get("/jobs/{job_id}/export")
 def export_job(
-    job_id: str, format: Literal["srt", "vtt", "txt", "json"], jobs: JobStore = Depends(store)
+    job_id: str,
+    format: Literal["srt", "vtt", "txt", "json"],
+    preset: Literal["youtube", "shorts"] | None = None,
+    jobs: JobStore = Depends(store),
 ):
-    content = subtitles.export(jobs.transcript(job_id), format)
+    if preset and format not in ("srt", "vtt"):
+        raise AppError("invalid_request", "A preset is only for srt and vtt.", 422)
+    transcript = jobs.transcript(job_id)
+    if preset and transcript["timed"]:
+        segments = subtitles.reflow(transcript["segments"], *subtitles.PRESETS[preset])
+        transcript = {**transcript, "segments": segments}
+    content = subtitles.export(transcript, format)
     return Response(
         content.encode("utf-8", "replace"),
         media_type=f"{subtitles.FORMATS[format]}; charset=utf-8",

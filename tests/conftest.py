@@ -144,7 +144,7 @@ def offline(monkeypatch):
 def templates(tmp_path):
     folder = tmp_path / "templates"
     folder.mkdir()
-    for name in ("index", "library", "job", "system"):
+    for name in ("index", "library", "job", "system", "key"):
         (folder / f"{name}.html").write_text(f"<p>{name} {{{{ job_id }}}} {{{{ version }}}}</p>")
     (folder / "error.html").write_text("<p>{{ status }} {{ title }} {{ message }}</p>")
     return folder

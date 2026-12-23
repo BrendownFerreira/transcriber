@@ -1,9 +1,11 @@
+import hashlib
+import hmac
 import logging
 from urllib.parse import urlsplit
 
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
-from starlette.requests import Request
+from starlette.requests import HTTPConnection, Request
 from starlette.responses import JSONResponse
 
 logger = logging.getLogger(__name__)
@@ -21,10 +23,21 @@ SECURITY_HEADERS = {
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 MAX_JSON_BYTES = 32 * 1024 * 1024
 UPLOAD_PATH = "/api/v1/jobs"
+SESSION_PATH = "/api/v1/session"
+SESSION_COOKIE = "transcriber_session"
 
 
 def error_body(code: str, message: str) -> dict:
     return {"error": {"code": code, "message": message}}
+
+
+def same(given: str, expected: str) -> bool:
+    return hmac.compare_digest(given.encode(), expected.encode())
+
+
+def session_token(key: str) -> str:
+    """What the cookie holds: it proves the key without being it, and a new key ends it."""
+    return hmac.new(key.encode(), b"transcriber session", hashlib.sha256).hexdigest()
 
 
 def _hostname(netloc: str) -> str:
@@ -35,11 +48,12 @@ def _hostname(netloc: str) -> str:
 
 
 class SecurityMiddleware:
-    """Allowed hosts, same-origin writes, response headers and a cap on non-upload bodies."""
+    """Allowed hosts, same-origin writes, the optional key, headers and a cap on bodies."""
 
-    def __init__(self, app, allowed_hosts: tuple[str, ...], on_error):
+    def __init__(self, app, allowed_hosts: tuple[str, ...], on_error, api_key: str = ""):
         self.app = app
         self.on_error = on_error
+        self.api_key = api_key
         self.allowed = {h.strip("[]").lower() for h in allowed_hosts}
 
     async def __call__(self, scope, receive, send):
@@ -66,7 +80,9 @@ class SecurityMiddleware:
             await send(message)
 
         if rejection:
-            response = JSONResponse(error_body(*rejection), status_code=403)
+            status = 401 if rejection[0] == "key_required" else 403
+            headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
+            response = JSONResponse(error_body(*rejection), status, headers)
             return await response(scope, receive, send_with_headers)
 
         if not (scope["method"] == "POST" and scope["path"] == UPLOAD_PATH):
@@ -91,6 +107,14 @@ class SecurityMiddleware:
         origin = headers.get("origin")
         if writes and origin is not None and urlsplit(origin).netloc.lower() != host.lower():
             return "origin_not_allowed", "Open the app at its own address and try again."
+        if self.api_key and scope["path"].startswith("/api/") and scope["path"] != SESSION_PATH:
+            scheme, _, given = headers.get("authorization", "").partition(" ")
+            cookie = HTTPConnection(scope).cookies.get(SESSION_COOKIE, "")
+            if not (
+                (scheme.lower() == "bearer" and same(given.strip(), self.api_key))
+                or same(cookie, session_token(self.api_key))
+            ):
+                return "key_required", "Send the API key as 'Authorization: Bearer <key>'."
         return None
 
     @staticmethod

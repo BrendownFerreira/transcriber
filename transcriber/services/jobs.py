@@ -1,6 +1,7 @@
 """The queue, its single worker, and what can be done to a job."""
 
 import logging
+import shutil
 import threading
 import time
 from collections import deque
@@ -9,7 +10,7 @@ from pathlib import Path
 
 from ..core.config import Settings
 from ..core.errors import AppError, Cancelled
-from . import cleanup, pipeline, subtitles
+from . import callbacks, cleanup, pipeline, subtitles
 from .engine import MODELS
 from .preferences import Preferences
 from .storage import RUNNING, Storage, now
@@ -17,6 +18,7 @@ from .storage import RUNNING, Storage, now
 logger = logging.getLogger(__name__)
 
 TICK = 60
+FREE_BYTES = 64 * 1024 * 1024  # left on the disk for transcripts and the system
 
 
 class JobStore:
@@ -36,8 +38,31 @@ class JobStore:
         self._thread: threading.Thread | None = None
         self._closed = threading.Event()
         self._idle_since = time.monotonic()
+        self._arriving: set[str] = set()
+        self.callbacks = callbacks.Callbacks(self)
+        self._resume()
         queued = [r for r in self.records.values() if r["status"] == "queued"]
         self._queue.extend(r["id"] for r in sorted(queued, key=lambda r: r["queued_at"]))
+
+    def _resume(self) -> None:
+        """Queue again, once, the jobs that a stop interrupted."""
+        for record in self.records.values():
+            if record.get("callback") and not callbacks.is_valid(record["callback"]):
+                logger.error("Dropping the unreadable callback of job %s", record["id"])
+                record["callback"] = None
+            if record["status"] not in RUNNING:
+                continue
+            if record.get("restarts"):
+                message = "The app stopped twice during this job; retry it."
+                error = {"code": "interrupted", "message": message}
+                changes = {"status": "failed", "error": error, "finished_at": now()}
+            else:
+                changes = {"status": "queued", "stage": "queued", "progress": 0, "restarts": 1}
+            try:
+                self._commit(record, **changes)
+            except OSError:
+                logger.error("Could not save job %s", record["id"], exc_info=True)
+                record.update(changes)
 
     # Lifecycle
 
@@ -48,11 +73,13 @@ class JobStore:
         self._thread.start()
         self._closed.clear()
         threading.Thread(target=self._tend, name="cleanup", daemon=True).start()
+        self.callbacks.start()
 
     def stop(self) -> None:
         with self.lock:
             self._stopping = True
             self._closed.set()
+            self.callbacks.stop()
             if self._running:
                 self._running[1].set()  # leaves the status on disk, so restart sees it
             self._wake.notify_all()
@@ -64,8 +91,11 @@ class JobStore:
 
     def _commit(self, record: dict, **changes) -> None:
         """Save first, so that a failed write leaves memory as it was."""
+        if record.get("callback") and "status" in changes:
+            changes["callback"] = callbacks.after(record["callback"], changes["status"])
         self.storage.save({**record, **changes})
         record.update(changes)
+        self.callbacks.wake()
 
     def _emit(self, event: dict) -> None:
         for listener in self.listeners:
@@ -92,6 +122,8 @@ class JobStore:
                 "kind": record["kind"],
                 "available": self.storage.media(record) is not None,
             }
+            callback = record.get("callback")
+            job["callback"] = callback and {k: callback[k] for k in ("status", "attempts")}
             media_at, job_at = self._expiry(record)
             job["keep"] = record.get("keep", False)
             job["media_expires_at"] = (
@@ -136,8 +168,48 @@ class JobStore:
                 "total": len(found),
             }
 
+    def claim(self, key: str | None) -> dict | None:
+        """The job this Idempotency-Key already made, or None and the key is held until release."""
+        if key is None:
+            return None
+        with self.lock:
+            for record in self.records.values():
+                if record.get("idempotency_key") == key:
+                    return self.public(record)
+            if key in self._arriving:
+                message = "The first upload with this Idempotency-Key is still arriving."
+                raise AppError("still_arriving", message, 409, {"Retry-After": "10"})
+            self._arriving.add(key)
+            return None
+
+    def release(self, key: str | None) -> None:
+        with self.lock:
+            self._arriving.discard(key)
+
+    def _check_queue(self) -> None:
+        limit = self.settings.max_queue
+        if limit and len(self._queue) >= limit:
+            message = "The queue is full; send this again later."
+            raise AppError("queue_full", message, 429, {"Retry-After": "30"})
+
+    def check_room(self, size: int = 0) -> None:
+        """Refuse work before it arrives, when the queue or the disk has no room for it."""
+        with self.lock:
+            self._check_queue()
+        if shutil.disk_usage(self.storage.root).free < size + FREE_BYTES:
+            raise AppError("storage_full", "The disk is full; remove old jobs first.", 507)
+
+    def queue(self) -> dict:
+        with self.lock:
+            return {
+                "waiting": len(self._queue),
+                "running": self._running is not None,
+                "limit": self.settings.max_queue or None,
+            }
+
     def add(self, record: dict) -> dict:
         with self.lock:
+            self._check_queue()
             self.storage.save(record)
             self.records[record["id"]] = record
             self._queue.append(record["id"])
@@ -182,6 +254,7 @@ class JobStore:
                 progress=0,
                 error=None,
                 finished_at=None,
+                restarts=0,
                 queued_at=datetime.now(UTC).timestamp(),
             )
             self._queue.append(job_id)

@@ -1,5 +1,8 @@
 """Receives a file as multipart, straight to disk."""
 
+import errno
+from contextlib import suppress
+
 from fastapi import Request
 from python_multipart.exceptions import MultipartParseError
 from python_multipart.multipart import MultipartParser, parse_options_header
@@ -86,12 +89,24 @@ class Upload:
         return None if value is None else value.decode("utf-8", "replace")
 
 
+def declared_size(request: Request) -> int:
+    declared = request.headers.get("content-length", "")
+    return int(declared) if declared.isascii() and declared.isdigit() else 0
+
+
+async def drain(request: Request, max_bytes: int) -> None:
+    """Read and drop the body: a client still sending would lose the answer."""
+    async for chunk in request.stream():
+        max_bytes -= len(chunk)
+        if max_bytes < 0:
+            return
+
+
 async def receive_upload(request: Request, folder, max_bytes: int) -> Upload:
     content_type, options = parse_options_header(request.headers.get("content-type", ""))
     if content_type != b"multipart/form-data" or not options.get(b"boundary"):
         raise AppError("invalid_upload", "Send the file as multipart/form-data.")
-    declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > max_bytes + MAX_FIELD_BYTES * 16:
+    if declared_size(request) > max_bytes + MAX_FIELD_BYTES * 16:
         raise too_large(max_bytes)
     upload = Upload(folder, max_bytes)
     parser = MultipartParser(options[b"boundary"], upload.callbacks())
@@ -100,8 +115,13 @@ async def receive_upload(request: Request, folder, max_bytes: int) -> Upload:
             parser.write(chunk)
     except MultipartParseError:
         raise AppError("invalid_upload", "The upload is malformed; send it again.") from None
+    except OSError as exc:
+        if exc.errno != errno.ENOSPC:
+            raise
+        raise AppError("storage_full", "The disk is full; remove old jobs first.", 507) from None
     finally:
-        upload.close()
+        with suppress(OSError):  # a full disk fails again here
+            upload.close()
     if upload.filename is None or not upload.complete:
         raise AppError("invalid_upload", "Choose a file and send it again.", 422)
     if upload.size == 0:

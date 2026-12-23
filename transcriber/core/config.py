@@ -8,6 +8,7 @@ ENGINES = ("faster-whisper", "openai")
 FOREVER = "forever"
 MAX_DAYS = 3650
 MAX_IDLE_MINUTES = 24 * 60
+MIN_KEY = 16
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]")
 
 
@@ -30,6 +31,10 @@ class Settings:
     model_idle_minutes: int = 10  # 0 keeps the model in memory
     locked: frozenset[str] = frozenset()  # set by the environment, so not changed by the app
     allowed_hosts: tuple[str, ...] = LOCAL_HOSTS
+    max_queue: int = 0  # jobs that may wait; 0 is no limit
+    webhook_hosts: tuple[str, ...] = ()  # empty turns callbacks off
+    webhook_secret: str = field(default="", repr=False)
+    api_key: str = field(default="", repr=False)  # empty leaves the API open
     templates_dir: Path = PACKAGE_DIR / "templates"
     static_dir: Path = PACKAGE_DIR / "static"
 
@@ -46,6 +51,14 @@ class Settings:
         idle = self.model_idle_minutes
         if not (type(idle) is int and 0 <= idle <= MAX_IDLE_MINUTES):
             raise ValueError(f"MODEL_IDLE_MINUTES must be 0 to {MAX_IDLE_MINUTES}.")
+        if self.max_queue < 0:
+            raise ValueError("MAX_QUEUE must be 0 (no limit) or more.")
+        if self.webhook_hosts and len(self.webhook_secret) < MIN_KEY:
+            raise ValueError(
+                f"WEBHOOK_HOSTS needs a WEBHOOK_SECRET of {MIN_KEY} characters or more."
+            )
+        if self.api_key and not (len(self.api_key) >= MIN_KEY and self.api_key.isascii()):
+            raise ValueError(f"API_KEY must have {MIN_KEY} or more plain characters.")
 
     def replace(self, **changes) -> None:
         """Change values in place, all or none."""
@@ -62,13 +75,15 @@ class Settings:
             value = env(name, FOREVER).lower()
             return value if value == FOREVER else int(value)
 
+        def names(name: str, default: str = "") -> tuple[str, ...]:
+            return tuple(h.strip() for h in env(name, default).split(",") if h.strip())
+
         changeable = {
             "default_model": "WHISPER_MODEL",
             "media_days": "KEEP_MEDIA_DAYS",
             "job_days": "KEEP_JOB_DAYS",
             "model_idle_minutes": "MODEL_IDLE_MINUTES",
         }
-        hosts = env("ALLOWED_HOSTS", ",".join(LOCAL_HOSTS))
         engine = env("ENGINE", "faster-whisper").lower()
         return cls(
             storage_dir=Path(env("STORAGE_DIR", str(default_storage_dir()))).expanduser(),
@@ -80,5 +95,9 @@ class Settings:
             job_days=days("KEEP_JOB_DAYS"),
             model_idle_minutes=int(env("MODEL_IDLE_MINUTES", "10")),
             locked=frozenset(name for name, variable in changeable.items() if env(variable, "")),
-            allowed_hosts=tuple(h.strip() for h in hosts.split(",") if h.strip()),
+            allowed_hosts=names("ALLOWED_HOSTS", ",".join(LOCAL_HOSTS)),
+            max_queue=int(env("MAX_QUEUE", "0")),
+            webhook_hosts=names("WEBHOOK_HOSTS"),
+            webhook_secret=env("WEBHOOK_SECRET", ""),
+            api_key=env("API_KEY", ""),
         )

@@ -11,5 +11,7 @@ an answer within a week. Fixes go into the latest release only.
 - It listens on `127.0.0.1` and accepts only the host names in `ALLOWED_HOSTS`.
 - State-changing requests and WebSockets from another origin are refused.
 - Link import accepts public `http`/`https` addresses on supported video sites.
-- There is **no login**. To reach it from other machines, put it behind a reverse proxy that
-  authenticates users, keeps the original `Host` header, and is listed in `ALLOWED_HOSTS`.
+- There are **no users or roles**. Without `API_KEY`, whoever reaches the app can use all of it. With it, the whole API
+  asks for the key, and who has it can do everything. The key does not encrypt the connection: outside a private
+  network, add a reverse proxy with HTTPS that keeps the original `Host` header, listed in `ALLOWED_HOSTS`.
+- Callbacks go only to the hosts in `WEBHOOK_HOSTS`, signed, without following redirects.

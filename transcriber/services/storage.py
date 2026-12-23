@@ -128,7 +128,7 @@ class Storage:
         return uuid.uuid4().hex
 
     def load(self) -> dict[str, dict]:
-        """Read every job; the ones a stop interrupted come back as failed."""
+        """Read every job as it was saved."""
         records: dict[str, dict] = {}
         deleted = set()
         for folder in self.root.iterdir():
@@ -162,15 +162,6 @@ class Storage:
             if job_id not in records and job_id not in deleted:
                 records[job_id] = self._legacy_record(job_id, text)
 
-        for record in records.values():
-            if record["status"] in RUNNING:
-                record["status"] = "failed"
-                record["error"] = {
-                    "code": "interrupted",
-                    "message": "The app stopped during this job; retry it.",
-                }
-                record["finished_at"] = now()
-                self.save(record)
         return records
 
     def _legacy_record(self, job_id: str, path: Path) -> dict:

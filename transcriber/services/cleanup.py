@@ -44,4 +44,7 @@ def expiry(
     media = _due(*media_rule, finished)
     if media is not None and media_rule[0] == 0 and record["status"] != "completed":
         media = finished + DAY  # time to try again
-    return media, None if record.get("edited") else _due(*job_rule, finished)
+    callback = record.get("callback")
+    waiting = isinstance(callback, dict) and callback.get("status") == "pending"
+    stays = record.get("edited") or waiting  # the other system still has to fetch the text
+    return media, None if stays else _due(*job_rule, finished)

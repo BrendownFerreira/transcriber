@@ -350,6 +350,7 @@ dialog form, .dialog-body { display: grid; gap: 1rem; }
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.375rem 1.5rem; }
 .facts dt { color: var(--muted); }
 .facts dd { overflow-wrap: anywhere; }
+.facts + .btn { margin-top: 1rem; }
 .plain-text { max-width: 70ch; font-size: 1.0625rem; line-height: 1.65; overflow-wrap: anywhere; }
 .plain-text p + p { margin-top: 0.5rem; }
 

@@ -177,6 +177,10 @@ def _wrap(tokens: list[dict], width: int) -> list[str]:
     return lines
 
 
+# Characters per line, lines and seconds of a caption; the editor offers the same.
+PRESETS = {"youtube": (42, 2, 7), "shorts": (18, 1, 3)}
+
+
 def reflow(
     segments: list[dict], max_chars_per_line: int, max_lines: int, max_duration: float
 ) -> list[dict]:

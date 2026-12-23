@@ -16,7 +16,7 @@ from . import __version__
 from .core.config import Settings
 from .core.errors import AppError
 from .core.security import SecurityMiddleware, error_body
-from .routers import events, jobs, pages, preferences, system, transcripts
+from .routers import events, jobs, pages, preferences, session, system, transcripts
 from .services import engine as engines
 from .services import media
 from .services.jobs import JobStore
@@ -28,9 +28,9 @@ HTTP_MESSAGES = {
 }
 
 
-def error_response(request: Request, status: int, code: str, message: str):
+def error_response(request: Request, status: int, code: str, message: str, headers=None):
     if request.url.path.startswith("/api/"):
-        return JSONResponse(error_body(code, message), status_code=status)
+        return JSONResponse(error_body(code, message), status, headers)
     title = HTTPStatus(status).phrase
     try:
         return request.app.state.templates.TemplateResponse(
@@ -44,7 +44,7 @@ def error_response(request: Request, status: int, code: str, message: str):
 
 
 def on_app_error(request: Request, exc: AppError):
-    return error_response(request, exc.status, exc.code, exc.message)
+    return error_response(request, exc.status, exc.code, exc.message, exc.headers)
 
 
 def on_http_error(request: Request, exc: HTTPException):
@@ -105,9 +105,10 @@ def create_app(settings: Settings | None = None, *, engine=None, downloader=None
         SecurityMiddleware,
         allowed_hosts=settings.allowed_hosts,
         on_error=error_response,
+        api_key=settings.api_key,
     )
     app.mount("/static", StaticFiles(directory=settings.static_dir, check_dir=False), name="static")
-    for part in (jobs, transcripts, system, preferences, events):
+    for part in (jobs, transcripts, system, preferences, session, events):
         app.include_router(part.router, prefix="/api/v1")
     app.include_router(pages.router)
 

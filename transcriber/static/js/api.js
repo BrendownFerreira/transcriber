@@ -9,7 +9,18 @@ export class ApiError extends Error {
   }
 }
 
+// Where to go after the key: only an address of this app.
+export function localPath(next, origin) {
+  try {
+    const url = new URL(next ?? "/", origin);
+    return url.origin === origin && url.pathname !== "/key" ? url.pathname + url.search : "/";
+  } catch {
+    return "/";
+  }
+}
+
 function toError(status, body) {
+  if (body?.error?.code === "key_required") location.assign(`/key?next=${encodeURIComponent(location.pathname + location.search)}`);
   const { code = "unknown", message = `The server answered with error ${status}. Try again.` } = body?.error ?? {};
   return new ApiError(code, message, status);
 }

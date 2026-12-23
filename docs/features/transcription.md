@@ -33,6 +33,8 @@ Transcriber turns speech into text. Links, the editor and subtitles are features
 
 Non-goals: speaker labels, burned-in captions, user accounts, cloud engines.
 
+Used by another program: [Transcriber as a service](service.md).
+
 ## Domain
 
 A **job** is one piece of media and its transcript. States:
@@ -49,11 +51,13 @@ stateDiagram-v2
     queued --> cancelled
     downloading --> cancelled
     transcribing --> cancelled
+    downloading --> queued: first restart
+    transcribing --> queued: first restart
     failed --> queued: retry
     cancelled --> queued: retry
 ```
 
-One worker runs one job at a time. After a restart, `queued` jobs continue and interrupted ones become `failed` with code `interrupted`.
+One worker runs one job at a time. After a restart, `queued` jobs continue and an interrupted one goes back to the queue, once. If it is interrupted again, it becomes `failed` with code `interrupted`.
 
 Storage: `STORAGE_DIR/jobs/<id>/` holds `job.json`, `transcript.json`, `original.json` and `media.<ext>`. Writes are atomic (temporary file, then replace). Transcripts from older versions (`storage/transcriptions/*.txt`) show up as completed jobs with `timed: false`; the files are not moved.
 
@@ -75,6 +79,7 @@ Storage: `STORAGE_DIR/jobs/<id>/` holds `job.json`, `transcript.json`, `original
   "media": {"kind": "audio|video", "available": true},
   "timed": true,
   "segment_count": 12,
+  "callback": null,                    // {"status": "waiting|pending|delivered|failed", "attempts": 0}
   "keep": false,                       // true: no cleanup rule removes it
   "media_expires_at": null,            // when a rule removes the media, null if none does
   "expires_at": null,                  // same, for the whole job
@@ -90,8 +95,8 @@ Storage: `STORAGE_DIR/jobs/<id>/` holds `job.json`, `transcript.json`, `original
 
 | Method and path | Body / query | Answer |
 |---|---|---|
-| `POST /jobs` | multipart `file` + `language`, `model`, `task`, `media_days`, `job_days` | 202 Job |
-| `POST /jobs/url` | JSON `{url, language, model, task, media_days, job_days}` | 202 Job (the download happens inside the job) |
+| `POST /jobs` | multipart `file` + `language`, `model`, `task`, `media_days`, `job_days`, `callback_url`; header `Idempotency-Key` | 202 Job |
+| `POST /jobs/url` | JSON `{url, language, model, task, media_days, job_days, callback_url}`; header `Idempotency-Key` | 202 Job (the download happens inside the job) |
 | `GET /jobs` | `q`, `status`, `limit` (50, max 200), `offset` | `{items, total}` newest first |
 | `GET /jobs/{id}` | | Job |
 | `PATCH /jobs/{id}` | `{title, keep}`, at least one | Job |
@@ -101,13 +106,15 @@ Storage: `STORAGE_DIR/jobs/<id>/` holds `job.json`, `transcript.json`, `original
 | `PUT /jobs/{id}/transcript` | `{revision, segments}` | Transcript with the next revision; 409 `revision_conflict`; 422 invalid timing |
 | `POST /jobs/{id}/transcript/reset` | | Transcript restored from the original |
 | `POST /jobs/{id}/transcript/reflow` | `{segments, max_chars_per_line, max_lines, max_duration}` | `{segments}`, nothing saved |
-| `GET /jobs/{id}/export` | `format=srt\|vtt\|txt\|json` | attachment; 409 `not_timed` for srt/vtt of an untimed job |
+| `GET /jobs/{id}/export` | `format=srt\|vtt\|txt\|json`; `preset=youtube\|shorts` for srt and vtt, which breaks the lines and saves nothing | attachment; 409 `not_timed` for srt/vtt of an untimed job |
 | `GET /jobs/{id}/media` | supports `Range` | the media file |
-| `GET /system` | | `{version, device, device_name, engine, engines, models: [{id, label, size_mb, downloaded}], default_model, languages: [{code, name}], max_upload_mb, storage: {path, used_bytes, free_bytes}}`; `device` is null for a moment while the engine is first loaded |
+| `GET /system` | | `{version, device, device_name, engine, engines, models: [{id, label, size_mb, downloaded}], default_model, languages: [{code, name}], max_upload_mb, queue: {waiting, running, limit}, key_required, storage: {path, used_bytes, free_bytes}}`; `device` is null for a moment while the engine is first loaded |
 | `GET /settings` | | `{values: {default_model, media_days, job_days, model_idle_minutes}, locked: [names set by the environment]}` |
 | `PATCH /settings` | any of those values | the same as `GET`; 409 `setting_locked` |
 | `POST /cleanup` | `{media_days, job_days, dry_run}`, ages in days, `dry_run` is true unless sent | `{jobs, media, bytes, dry_run}` |
 | `DELETE /models/{id}` | | 204; 404 when it is not downloaded, 409 `model_in_use` while a job needs it |
+| `POST /session` | `{key}` | 204 with the cookie for the pages; 401 `wrong_key` |
+| `DELETE /session` | | 204, and the cookie is gone |
 | `WS /events` | | `{"type": "job", "job": Job}` or `{"type": "deleted", "id": "..."}` |
 
 Errors always look like `{"error": {"code": "snake_case", "message": "one English sentence that says what to do"}}`.
@@ -127,6 +134,7 @@ By default nothing is removed. Two rules can change that, in the System page, in
 - `media_days` and `job_days` sent with a job replace the rules for that job. Both choices of the first page promise that something stays, so they also send `job_days: forever`.
 - A job with `keep` is never removed by a rule. A corrected transcript is not either, but its media follows the media rule.
 - With `media_days` at `0`, a failed or cancelled job keeps its media for 24 hours, so it can be retried.
+- A job whose [callback](service.md#callbacks) is still pending stays, but its media follows the media rule.
 - Waiting and running jobs, and transcripts from older versions, are never touched.
 - When a date or a rule in a file makes no sense, nothing is removed by it: a job without a valid end or with an invalid rule of its own stays, and a rule without a valid start counts from now. A job whose `id` is not the name of its folder is skipped and left on disk.
 - `POST /cleanup` is a one-time order: it uses the ages in the request instead of the rules, with the same protections, including the 24 hours. Call it first without `dry_run` to see what would go.
@@ -142,6 +150,8 @@ Rules run at start, after each job and every minute. A file in use on Windows wa
 | `/jobs/{id}` | Progress while running; the text when completed, with copy and export; failure with retry |
 | `/jobs/{id}?view=editor` | Editor for corrections and subtitles; transcripts without times show the text instead |
 | `/system` | Device, engine, models and their removal, storage, cleanup rules, clean now with a preview, keyboard shortcuts, API link |
+| `/key` | Asks for the API key, when the server has one |
+| `/docs` | Examples and the list of routes |
 | errors | 404 and 500 pages in the same system |
 
 `/history` redirects to `/library`. The server passes only `job_id` and `version` to templates; pages read data from the API.
@@ -156,7 +166,7 @@ Player with the live caption over it, synchronized list, inline text editing, sp
 
 ## Security
 
-Bound to `127.0.0.1` by default. `ALLOWED_HOSTS` (default `localhost,127.0.0.1,[::1]`) rejects DNS rebinding; state-changing requests and WebSockets with a foreign `Origin` get 403. Files are addressed by job id only, never by path or name. Links: `http`/`https` only, hosts that resolve to private or loopback addresses are refused, single video only. Upload limit `MAX_UPLOAD_MB` (4096), enforced while streaming. The decoder accepts media formats only, so a playlist named as a video cannot make it open other files. There is no login: exposing the app needs a reverse proxy with authentication.
+Bound to `127.0.0.1` by default. `ALLOWED_HOSTS` (default `localhost,127.0.0.1,[::1]`) rejects DNS rebinding; state-changing requests and WebSockets with a foreign `Origin` get 403. Files are addressed by job id only, never by path or name. Callbacks go only to `WEBHOOK_HOSTS`. Links: `http`/`https` only, hosts that resolve to private or loopback addresses are refused, single video only. Upload limit `MAX_UPLOAD_MB` (4096), enforced while streaming. The decoder accepts media formats only, so a playlist named as a video cannot make it open other files. With `API_KEY`, the whole API asks for a key; there are no users or roles. See [the service page](service.md#the-key). Without it, exposing the app needs a reverse proxy with authentication.
 
 ## Acceptance
 

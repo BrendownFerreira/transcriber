@@ -28,12 +28,14 @@ uses [Semantic Versioning](https://semver.org/).
 
 - The whole transcript opens as text in paragraphs, with copy and export to TXT, SRT, VTT and JSON.
 - An editor to correct the text while listening, and to adjust lines and times for subtitles.
-- A job queue with cancel, retry and recovery after a restart.
+- A job queue with cancel and retry. A job interrupted by a restart starts again by itself, once.
 - Choice of language, model and translation per job.
 - Media is kept after transcription, so it can be played while editing.
 - Optional cleanup of media and jobs by age, off by default, on the System page and in the API. A job can be kept, or bring its own rule.
 - Default model changed on the System page, and downloaded models removed there.
 - The model leaves memory after 10 minutes without jobs. Set `MODEL_IDLE_MINUTES=0` to keep it loaded.
+- Use from other systems: a signed callback when a job ends, `Idempotency-Key` to send again without a duplicate, an
+  optional `API_KEY`, a limit for the queue, and subtitles ready for YouTube or Shorts in one call. See `docs/features/service.md`.
 - `Transcriber.exe` for Windows, which needs no Python. It is rebuilt on every commit to `main` that passes the tests.
 - Docker Compose files, including one for NVIDIA GPUs, and a workflow that publishes a container image for each version tag.
 - `LICENSE` file (MIT).

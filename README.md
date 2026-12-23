@@ -109,7 +109,7 @@ Once `status` is `completed`, download the text. Use `srt`, `vtt` or `json` for 
 curl --fail "$api/jobs/$id/export?format=txt" -o clip.txt
 ```
 
-See the [API contract](docs/features/transcription.md) for URL imports, transcript revisions and WebSocket events.
+To use it from another system, with a callback when the text is ready, see [Transcriber as a service](docs/features/service.md). The [API contract](docs/features/transcription.md) has URL imports, transcript revisions and WebSocket events.
 
 ## Configuration
 
@@ -125,6 +125,9 @@ Optionally copy [`.env.example`](.env.example) to `.env` in the directory where 
 | `KEEP_MEDIA_DAYS` | `forever` | Days to keep audio and video; `0` removes them when the text is ready |
 | `KEEP_JOB_DAYS` | `forever` | Days to keep the whole job, with the text |
 | `MODEL_IDLE_MINUTES` | `10` | Minutes without jobs until the model leaves memory; `0` keeps it loaded |
+| `API_KEY` | none | Key that the whole API and the pages ask for |
+| `WEBHOOK_HOSTS`, `WEBHOOK_SECRET` | none | Systems told when a job ends, and the secret that signs it |
+| `MAX_QUEUE` | `0` | Jobs that may wait; `0` is no limit |
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` | Comma-separated host names |
 
 ## FAQ
@@ -160,7 +163,7 @@ Older TXT files remain in the library without timestamps. Transcribe the media a
 ## Limits
 
 - No speaker labels. Subtitles are exported as a separate file, not burned into the video.
-- No login. Keep the server on `127.0.0.1` unless you put it behind a reverse proxy with authentication, and add its public host name to `ALLOWED_HOSTS`.
+- No users or roles. Keep the server on `127.0.0.1`. To open it to a private network, set `API_KEY` and add the host name to `ALLOWED_HOSTS`; on the internet, also use a reverse proxy with HTTPS.
 - You are responsible for having the right to use linked media.
 
 ## Contributing

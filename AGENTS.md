@@ -11,6 +11,7 @@ This file is a map. The explanations are in [docs](docs/README.md); read only wh
 | You will change | Read |
 |---|---|
 | Jobs, the API, pages, the editor or exports | [transcription.md](docs/features/transcription.md) |
+| Access, callbacks or anything other systems use | [service.md](docs/features/service.md) and its [decision](docs/decisions/2026-12-23-service-access.md) |
 | An engine or a model | [faster-whisper by default](docs/decisions/2026-12-21-faster-whisper-default.md) |
 | What is removed, or a setting | [Cleanup rules](docs/decisions/2026-12-23-cleanup-rules.md) |
 | Supported systems | [Linux and Windows](docs/decisions/2026-12-23-linux-and-windows.md) |
@@ -39,12 +40,14 @@ This file is a map. The explanations are in [docs](docs/README.md); read only wh
 | `transcriber/services/jobs.py` | The queue, the single worker and what can be done to a job |
 | `transcriber/services/pipeline.py` | The steps of one job: download, transcribe, save |
 | `transcriber/services/storage.py` | Job folders, safe writes, the storage lock and legacy transcripts |
+| `transcriber/services/callbacks.py` | Tells other systems that a job ended |
 | `transcriber/services/cleanup.py` | When a job or its media may be removed; no input or output |
 | `transcriber/services/preferences.py` | Settings changed while the app runs, and which value wins |
 | `transcriber/services/engine.py` | faster-whisper (default) and openai-whisper (extra) |
 | `transcriber/services/media.py` | yt-dlp downloads and the private address guard |
 | `transcriber/services/subtitles.py` | Text and subtitle export, reflow; no input or output |
 | `transcriber/routers` | REST API, WebSocket and page shells |
+| `examples` | What another system runs; the tests run it too |
 | `packaging/windows.py` | Entry point of `Transcriber.exe` |
 | `transcriber/static`, `transcriber/templates` | Plain ES modules, CSS and Jinja2; no build step |
 
@@ -53,6 +56,7 @@ flowchart LR
     browser[Browser] -->|REST and WebSocket| api[routers]
     scripts[Scripts] -->|REST| api
     api --> store[services/jobs]
+    store --> callbacks[services/callbacks] --> other[(Other systems)]
     store --> worker[One worker thread]
     worker --> pipeline[services/pipeline]
     pipeline --> media[services/media] --> sites[(Video sites)]
@@ -76,9 +80,9 @@ node --test tests/js/*.test.mjs
 - Work on a branch and follow [development.md](docs/development.md). Pushing `main` publishes a program to users: ask the maintainer first, every time.
 - Commits, pull requests and releases carry only their author's name, with no line crediting a tool.
 - Files are reached by job id, never by a path or name from the request.
-- Every outgoing request for a user's link goes through the address guard in `media.py`.
+- Every outgoing request for a user's link goes through the address guard in `media.py`. Callbacks go only to `WEBHOOK_HOSTS`, without redirects.
 - The page loads nothing from other hosts: no CDN, remote font or telemetry.
-- There is no login or roles. Do not listen on a public address by default.
+- There are no users or roles, only an optional `API_KEY`. Keys and secrets come from the environment and never reach a log, a page or an answer. Do not listen on a public address by default.
 - One job runs at a time, and slow work stays off the event loop.
 - `storage/` is the user's data. Tests use a temporary folder.
 - Screens work with a keyboard, at 360 px wide and in both themes. Color never carries meaning alone.

@@ -59,6 +59,20 @@ jobs:
       - name: Check /health
         run: curl --fail --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:8000/health
       - run: docker exec -i transcriber python - < tests/smoke/decode_audio.py
+      - name: Send from another container, with the key, and be called back
+        run: |
+          docker rm -f transcriber
+          docker network create service
+          docker run -d --name transcriber --network service -e ALLOWED_HOSTS=transcriber \
+            -e API_KEY=ci-key-of-16-letters -e WEBHOOK_HOSTS=receiver \
+            -e WEBHOOK_SECRET=ci-secret-of-16-letters transcriber:ci
+          python3 -c "import wave; w = wave.open('sound.wav', 'wb'); w.setparams((1, 2, 16000, 0, 'NONE', '')); w.writeframes(bytes(64000))"
+          docker run --rm --name receiver --network service --user root -v "$PWD:/work" -w /work \
+            -e API_KEY=ci-key-of-16-letters -e WEBHOOK_SECRET=ci-secret-of-16-letters transcriber:ci \
+            sh -c 'until python -c "import socket; socket.create_connection((\"transcriber\", 8000))" 2> /dev/null; do sleep 1; done
+              python examples/send_and_receive.py sound.wav --model tiny --wait 300 \
+              --api http://transcriber:8000/api/v1 --callback http://receiver:9000/done'
+          test -f sound.srt
       - if: failure()
         run: docker logs transcriber
 

@@ -7,6 +7,19 @@ from .. import __version__
 
 router = APIRouter(include_in_schema=False)
 
+EXAMPLES = r"""# Send a file. The answer is the job, with its id.
+curl -F file=@talk.mp4 -F callback_url=http://my-app:9000/done \
+     -H 'Idempotency-Key: order-42' -H 'Authorization: Bearer KEY' \
+     http://localhost:8000/api/v1/jobs
+
+# Follow it, if you do not use callback_url.
+curl http://localhost:8000/api/v1/jobs/ID
+
+# Take the text, or subtitles ready for YouTube.
+curl 'http://localhost:8000/api/v1/jobs/ID/export?format=txt'
+curl 'http://localhost:8000/api/v1/jobs/ID/export?format=srt&preset=youtube'"""
+GUIDE = "https://github.com/BrendownFerreira/transcriber/blob/main/docs/features/service.md"
+
 
 def render(request: Request, name: str, job_id: str | None = None):
     return request.app.state.templates.TemplateResponse(
@@ -35,6 +48,11 @@ def system(request: Request):
     return render(request, "system.html")
 
 
+@router.get("/key")
+def key(request: Request):
+    return render(request, "key.html")
+
+
 @router.get("/docs")
 def docs(request: Request):
     # Built here because the stock documentation pages load scripts from a CDN.
@@ -47,7 +65,10 @@ def docs(request: Request):
     return HTMLResponse(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         "<title>Transcriber API reference</title><h1>API reference</h1>"
-        f"<table>{rows}</table>"
+        f"<h2>Examples</h2><pre>{escape(EXAMPLES)}</pre>"
+        "<p>The key and the callback work only when the server sets them: "
+        f'<a href="{GUIDE}">guide</a>.</p>'
+        f"<h2>Routes</h2><table>{rows}</table>"
         "<p>WebSocket: <code>/api/v1/events</code>. Full schema: "
         '<a href="/api/v1/openapi.json">openapi.json</a>.</p>'
     )

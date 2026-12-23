@@ -34,6 +34,8 @@ def system(request: Request, jobs: JobStore = Depends(store)):
         "models": models,
         "default_model": jobs.settings.default_model,
         "languages": [{"code": c, "name": n} for c, n in engines.LANGUAGES.items()],
+        "queue": jobs.queue(),
+        "key_required": bool(jobs.settings.api_key),
         "max_upload_mb": jobs.settings.max_upload_mb,
         "storage": {
             "path": str(jobs.settings.storage_dir.resolve()),

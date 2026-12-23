@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}API key - Transcriber{% endblock %}
+{% block content %}
+<div class="page job-state">
+  <h1>This Transcriber needs a key</h1>
+  <p>Ask the person who runs it. It is the value of <code>API_KEY</code> on the server.</p>
+  <form class="settings" id="key-form">
+    <div class="field">
+      <label for="key">Key</label>
+      <input class="input" id="key" type="password" autocomplete="current-password" required autofocus aria-describedby="key-hint">
+      <p class="hint" id="key-hint">This browser remembers it until you choose Forget the key on the System page.</p>
+    </div>
+    <div id="key-problem"></div>
+    <div class="actions"><button class="btn btn-primary">Continue</button></div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/key.js?v={{ version }}"></script>{% endblock %}

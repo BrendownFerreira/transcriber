@@ -5,7 +5,7 @@ from transcriber.core.errors import AppError
 SHAPE = {
     "id", "title", "source", "status", "progress", "stage", "queue_position", "options",
     "language", "duration", "media", "timed", "segment_count", "created_at", "finished_at",
-    "error", "keep", "media_expires_at", "expires_at",
+    "error", "callback", "keep", "media_expires_at", "expires_at",
 }  # fmt: skip
 
 
@@ -87,7 +87,7 @@ def test_link_job_retries_after_its_media_is_gone(api):
     assert len(api.downloader.calls) == 3
 
 
-def test_restart_continues_queued_and_fails_interrupted(make_api):
+def test_a_job_interrupted_twice_fails_and_the_queue_goes_on(make_api):
     first = make_api()
     first.engine.gate.clear()
     running, queued = (first.upload().json()["id"] for _ in range(2))
@@ -95,10 +95,27 @@ def test_restart_continues_queued_and_fails_interrupted(make_api):
     first.app.state.store.stop()
 
     engine = FakeEngine()
+    engine.gate.clear()
     second = make_api(engine=engine)
-    assert second.job(running)["error"]["code"] == "interrupted"
-    second.wait(queued)
-    assert second.job(running)["status"] == "failed"
+    assert engine.started.wait(5)
+    assert second.job(running)["status"] == "transcribing"  # again, and before the other
+    assert second.job(queued)["queue_position"] == 1
+    second.app.state.store.stop()
+
+    third = make_api()
+    assert third.job(running)["error"]["code"] == "interrupted"
+    third.wait(queued)
+    third.client.post(f"/api/v1/jobs/{running}/retry")
+    third.wait(running)
+
+
+def test_a_job_interrupted_once_ends_by_itself(make_api):
+    first = make_api()
+    first.engine.gate.clear()
+    job_id = first.upload().json()["id"]
+    first.engine.started.wait(5)
+    first.app.state.store.stop()
+    assert make_api().wait(job_id)["error"] is None
 
 
 def test_delete_running_job_removes_its_files(api):

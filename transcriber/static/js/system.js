@@ -22,6 +22,7 @@ let system;
 try {
   system = await api("/system");
   show(system);
+  $("#forget").hidden = !system.key_required;
   showSettings(await api("/settings"));
   while (system.device === null) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -59,6 +60,15 @@ $("#settings").addEventListener("change", async ({ target }) => {
   }
 });
 $("#settings").addEventListener("submit", (e) => e.preventDefault());
+
+$("#forget").addEventListener("click", async () => {
+  try {
+    await api("/session", { method: "DELETE" });
+    location.assign("/key");
+  } catch (error) {
+    toast(error.message);
+  }
+});
 
 // ---- clean now ----
 
@@ -128,6 +138,7 @@ function show(system) {
     "Runs on": system.device_name ? `${system.device_name} (${system.device})` : system.device ?? "Checking…",
     Engine: system.engine,
     "Also installed": system.engines.filter((name) => name !== system.engine).join(", "),
+    Queue: `${system.queue.waiting} waiting${system.queue.limit ? `, at most ${system.queue.limit}` : ""}`,
     "Upload limit": formatBytes(system.max_upload_mb * 1024 ** 2),
     "Saved in": system.storage.path,
     "Space used": `${formatBytes(system.storage.used_bytes)}, ${formatBytes(system.storage.free_bytes)} free`,

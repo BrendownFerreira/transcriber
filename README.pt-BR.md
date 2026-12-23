@@ -109,7 +109,7 @@ Quando o campo `status` indicar `completed`, baixe o texto. Use `srt`, `vtt` ou 
 curl --fail "$api/jobs/$id/export?format=txt" -o clip.txt
 ```
 
-Consulte o [contrato da API](docs/features/transcription.md) para importar links, trabalhar com revisões e acompanhar eventos via WebSocket.
+Para usar a partir de outro sistema, com aviso quando o texto ficar pronto, veja [Transcriber as a service](docs/features/service.md) (em inglês). O [contrato da API](docs/features/transcription.md) mostra como importar links, trabalhar com revisões e acompanhar eventos via WebSocket.
 
 ## Configuração
 
@@ -125,6 +125,9 @@ Se quiser alterar os padrões, copie [`.env.example`](.env.example) para `.env` 
 | `KEEP_MEDIA_DAYS` | `forever` | Dias para guardar áudio e vídeo; `0` remove quando o texto fica pronto |
 | `KEEP_JOB_DAYS` | `forever` | Dias para guardar o trabalho inteiro, com o texto |
 | `MODEL_IDLE_MINUTES` | `10` | Minutos sem trabalho até o modelo sair da memória; `0` mantém carregado |
+| `API_KEY` | nenhum | Chave exigida por toda a API e pelas telas |
+| `WEBHOOK_HOSTS`, `WEBHOOK_SECRET` | nenhum | Sistemas avisados quando um trabalho termina e o segredo que assina o aviso |
+| `MAX_QUEUE` | `0` | Trabalhos que podem esperar; `0` é sem limite |
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` | Nomes de host separados por vírgulas |
 
 ## Perguntas frequentes
@@ -160,7 +163,7 @@ Os arquivos TXT antigos continuam na biblioteca sem marcações de tempo. Transc
 ## Limites
 
 - O aplicativo não identifica quem fala. As legendas saem em um arquivo separado, não gravadas na imagem.
-- Não há login. Mantenha o servidor em `127.0.0.1`. Para expô-lo à rede, use um proxy reverso com autenticação e inclua o endereço público dele em `ALLOWED_HOSTS`.
+- Não há usuários nem papéis. Mantenha o servidor em `127.0.0.1`. Para abrir em uma rede privada, defina `API_KEY` e inclua o nome do host em `ALLOWED_HOSTS`; na internet, use também um proxy reverso com HTTPS.
 - É sua responsabilidade garantir que tem direito de usar a mídia importada por link.
 
 ## Como contribuir

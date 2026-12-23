@@ -2,21 +2,25 @@
 
 import asyncio
 import shutil
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, Field
 
 from ..core.config import FOREVER, MAX_DAYS
 from ..core.errors import AppError
+from ..services import callbacks
 from ..services import engine as engines
 from ..services.jobs import JobStore
 from ..services.media import check_url, media_extension, media_kind
 from ..services.storage import new_record
 from .deps import JobDays, MediaDays, model_ids, store
-from .uploads import receive_upload
+from .uploads import declared_size, drain, receive_upload
 
 router = APIRouter()
+
+# Sending the same key again returns the first job instead of making another.
+IdempotencyKey = Annotated[str | None, Header(min_length=1, max_length=200)]
 
 Status = Literal["queued", "downloading", "transcribing", "completed", "failed", "cancelled"]
 
@@ -31,6 +35,8 @@ def job_options(jobs: JobStore, language: str | None, model: str | None, task: s
         raise AppError("invalid_model", "Pick one of the models listed by the system page.", 422)
     if task not in ("transcribe", "translate"):
         raise AppError("invalid_task", "The task must be transcribe or translate.", 422)
+    if task == "translate" and "turbo" in model:
+        raise AppError("invalid_model", "The turbo model cannot translate; pick another one.", 422)
     return {"language": language, "model": model, "task": task}
 
 
@@ -66,6 +72,7 @@ UPLOAD_SCHEMA = {
                         "task": {"type": "string", "enum": ["transcribe", "translate"]},
                         "media_days": {"type": "string", "description": "0 to 3650, or forever"},
                         "job_days": {"type": "string", "description": "1 to 3650, or forever"},
+                        "callback_url": {"type": "string", "maxLength": 2048},
                     },
                 }
             }
@@ -75,12 +82,31 @@ UPLOAD_SCHEMA = {
 
 
 @router.post("/jobs", status_code=202, openapi_extra=UPLOAD_SCHEMA)
-async def create_from_file(request: Request, jobs: JobStore = Depends(store)):
+async def create_from_file(
+    request: Request, idempotency_key: IdempotencyKey = None, jobs: JobStore = Depends(store)
+):
+    max_bytes = jobs.settings.max_upload_mb * 1024 * 1024
+    known = await asyncio.to_thread(jobs.claim, idempotency_key)
+    if known:
+        await drain(request, max_bytes)
+        return known
+    try:
+        try:
+            await asyncio.to_thread(jobs.check_room, declared_size(request))
+        except AppError:
+            await drain(request, max_bytes)
+            raise
+        return await save_upload(request, jobs, max_bytes, idempotency_key)
+    finally:
+        jobs.release(idempotency_key)
+
+
+async def save_upload(request: Request, jobs: JobStore, max_bytes: int, key: str | None) -> dict:
     job_id = jobs.storage.new_id()
     folder = jobs.storage.folder(job_id)
     folder.mkdir(parents=True)
     try:
-        upload = await receive_upload(request, folder, jobs.settings.max_upload_mb * 1024 * 1024)
+        upload = await receive_upload(request, folder, max_bytes)
         options = job_options(
             jobs, upload.field("language"), upload.field("model"), upload.field("task")
         )
@@ -88,6 +114,7 @@ async def create_from_file(request: Request, jobs: JobStore = Depends(store)):
             form_days("media_days", upload.field("media_days"), 0),
             form_days("job_days", upload.field("job_days"), 1),
         )
+        callback = callbacks.new_callback(upload.field("callback_url"), jobs.settings.webhook_hosts)
         name = upload.filename.replace("\\", "/").rsplit("/", 1)[-1]
         name = "".join(c for c in name if c.isprintable()).strip()
         ext = media_extension(name)
@@ -95,6 +122,7 @@ async def create_from_file(request: Request, jobs: JobStore = Depends(store)):
         title = stem[:200] or "Untitled"
         record = new_record(job_id, title, {"type": "upload", "url": None}, options)
         record.update(media_file=f"media.{ext}", kind=media_kind(ext), **kept)
+        record.update(idempotency_key=key, callback=callback)
         upload.path.replace(folder / record["media_file"])
         return await asyncio.to_thread(jobs.add, record)
     except BaseException:
@@ -110,15 +138,27 @@ class UrlJob(BaseModel):
     task: str | None = None
     media_days: MediaDays | None = None
     job_days: JobDays | None = None
+    callback_url: str | None = Field(None, max_length=2048)
 
 
 @router.post("/jobs/url", status_code=202)
-def create_from_url(body: UrlJob, jobs: JobStore = Depends(store)):
-    url = check_url(body.url)
-    options = job_options(jobs, body.language, body.model, body.task)
-    record = new_record(jobs.storage.new_id(), url, {"type": "url", "url": url}, options)
-    record.update(retention(body.media_days, body.job_days))
-    return jobs.add(record)
+def create_from_url(
+    body: UrlJob, idempotency_key: IdempotencyKey = None, jobs: JobStore = Depends(store)
+):
+    known = jobs.claim(idempotency_key)
+    if known:
+        return known
+    try:
+        jobs.check_room()
+        url = check_url(body.url)
+        options = job_options(jobs, body.language, body.model, body.task)
+        callback = callbacks.new_callback(body.callback_url, jobs.settings.webhook_hosts)
+        record = new_record(jobs.storage.new_id(), url, {"type": "url", "url": url}, options)
+        record.update(retention(body.media_days, body.job_days))
+        record.update(idempotency_key=idempotency_key, callback=callback)
+        return jobs.add(record)
+    finally:
+        jobs.release(idempotency_key)
 
 
 @router.get("/jobs")
