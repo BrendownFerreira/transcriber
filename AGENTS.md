@@ -12,6 +12,7 @@ This file is a map. The explanations are in [docs](docs/README.md); read only wh
 |---|---|
 | Jobs, the API, pages, the editor or exports | [transcription.md](docs/features/transcription.md) |
 | An engine or a model | [faster-whisper by default](docs/decisions/2026-12-21-faster-whisper-default.md) |
+| Supported systems | [Linux and Windows](docs/decisions/2026-12-23-linux-and-windows.md) |
 | Python versions or dependencies | [Python versions](docs/decisions/2026-12-22-python-versions.md) |
 | `Transcriber.exe`, workflows or a release | [Windows program](docs/decisions/2026-12-22-windows-program.md) and [development.md](docs/development.md) |
 | Branches, merge, deploy | [development.md](docs/development.md) |

@@ -16,7 +16,8 @@ keywords = ["whisper", "faster-whisper", "transcription", "speech-to-text", "you
 classifiers = [
     "Environment :: Web Environment",
     "Framework :: FastAPI",
-    "Operating System :: OS Independent",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Topic :: Multimedia :: Sound/Audio :: Speech",
 ]

@@ -30,5 +30,5 @@ node --test tests/js/*.test.mjs     # Node 22 or newer
 
 ## After that
 
-Open the pull request against `main`. The tests run on Windows, Linux and macOS, and a maintainer merges it.
+Open the pull request against `main`. The tests run on Linux and Windows, and a maintainer merges it.
 The whole path, including releases, is in [docs/development.md](docs/development.md).

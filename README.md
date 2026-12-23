@@ -54,6 +54,7 @@ The editor, for corrections and subtitles:
 ## Install options
 
 For source and Docker, clone [the repository](https://github.com/BrendownFerreira/transcriber) and open its directory first.
+Transcriber is tested on Linux and Windows. It may run on macOS, but nobody tests it there.
 The default engine needs neither a separate FFmpeg installation nor PyTorch.
 
 | Method | Command | Start |

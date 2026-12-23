@@ -1,6 +1,6 @@
 # Python 3.12 to 3.14
 
-**Status:** accepted, 2026-12-22
+**Status:** accepted, 2026-12-22. The systems tested changed in [Linux and Windows](2026-12-23-linux-and-windows.md).
 
 ## Context
 
