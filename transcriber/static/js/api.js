@@ -13,7 +13,9 @@ export class ApiError extends Error {
 export function localPath(next, origin) {
   try {
     const url = new URL(next ?? "/", origin);
-    return url.origin === origin && url.pathname !== "/key" ? url.pathname + url.search : "/";
+    // "/.//host" is on this origin, but its path "//host" alone would open another site.
+    const safe = url.origin === origin && url.pathname !== "/key" && !url.pathname.startsWith("//");
+    return safe ? url.pathname + url.search : "/";
   } catch {
     return "/";
   }
