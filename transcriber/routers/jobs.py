@@ -37,7 +37,9 @@ def job_options(jobs: JobStore, language: str | None, model: str | None, task: s
 def form_days(name: str, text: str | None, least: int) -> int | str | None:
     if text in (None, "", FOREVER):
         return text or None
-    if not (text.isascii() and text.isdigit() and least <= int(text[:6]) <= MAX_DAYS):
+    if not (
+        text.isascii() and text.isdigit() and len(text) <= 4 and least <= int(text) <= MAX_DAYS
+    ):
         message = f"Use forever or a number from {least} to {MAX_DAYS} for {name}."
         raise AppError("invalid_request", message, 422)
     return int(text)

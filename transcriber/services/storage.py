@@ -52,6 +52,13 @@ def read_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+# What 1.0.0 saves. A later field does not belong here, or older jobs would disappear.
+REQUIRED = frozenset(
+    "id title source options status stage progress language duration kind media_file timed "
+    "segment_count created_at queued_at finished_at error".split()
+)
+
+
 def new_record(job_id: str, title: str, source: dict, options: dict) -> dict:
     created = now()
     return {
@@ -136,12 +143,18 @@ class Storage:
                 if record.get("deleted"):
                     deleted.add(folder.name)
                     continue
+                # Every path of a job comes from its id, so a wrong one would reach other files.
+                if record["id"] != folder.name:
+                    raise ValueError("The id is not the name of the folder")
+                missing = REQUIRED - record.keys()
+                if missing:
+                    raise KeyError(*sorted(missing))
+                if "edited" not in record:  # saved by an older version
+                    record["edited"] = self.edited(record)
                 records[record["id"]] = record
                 for unfinished in folder.glob("*.tmp"):
                     unfinished.unlink(missing_ok=True)
-                if "edited" not in record:  # saved by an older version
-                    record["edited"] = self.edited(record)
-            except (OSError, ValueError, KeyError):
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 logger.error("Skipping unreadable job %s", folder.name, exc_info=True)
 
         for text in sorted(self.legacy_dir.glob("*.txt")):
@@ -226,7 +239,7 @@ class Storage:
             return False
         try:
             return bool(self.transcript(record)["edited"])
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError, TypeError):
             return True
 
     def size(self, record: dict) -> int:

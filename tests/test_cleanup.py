@@ -120,7 +120,7 @@ def test_a_job_brings_its_own_rule(api):
     assert link["media_expires_at"] and link["expires_at"] is None
 
 
-@pytest.mark.parametrize("value", ["-1", "1.5", "never", "9" * 5000, "٣"])
+@pytest.mark.parametrize("value", ["-1", "1.5", "never", "9" * 5000, "0000009999999999999", "٣"])
 def test_a_bad_rule_is_refused_and_leaves_no_file(api, value):
     response = api.upload(media_days=value)
     assert response.status_code == 422 and list((api.settings.storage_dir / "jobs").iterdir()) == []

@@ -38,6 +38,8 @@ class Settings:
             raise ValueError(f"TRANSCRIPTION_DEVICE must be one of {', '.join(DEVICES)}.")
         if self.engine not in ENGINES:
             raise ValueError(f"ENGINE must be one of {', '.join(ENGINES)}.")
+        if not (isinstance(self.default_model, str) and self.default_model):
+            raise ValueError("WHISPER_MODEL must be the name of a model.")
         for name, value, least in (("MEDIA", self.media_days, 0), ("JOB", self.job_days, 1)):
             if value != FOREVER and not (type(value) is int and least <= value <= MAX_DAYS):
                 raise ValueError(f"KEEP_{name}_DAYS must be forever or {least} to {MAX_DAYS}.")

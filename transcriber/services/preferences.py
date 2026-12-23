@@ -26,25 +26,32 @@ class Preferences:
                 data = read_json(self.path)
                 saved = {k: v for k, v in data["values"].items() if k in NAMES}
                 since = {k: (v["value"], float(v["at"])) for k, v in data["since"].items()}
+                # A start that cannot be is dropped, and the rule counts from now.
+                since = {k: v for k, v in since.items() if 0 <= v[1] <= time.time()}
                 settings.replace(**self._unlocked(saved))
                 self._saved, self._since = saved, since
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 logger.error("Ignoring the unreadable %s", self.path, exc_info=True)
-        self._start_changed_rules()
+        since = self._started()
+        if since != self._since:
+            try:
+                self._write(self._saved, since)
+            except OSError:
+                logger.error("Could not save %s", self.path, exc_info=True)
+                self._since = since
 
     def _unlocked(self, values: dict) -> dict:
         return {k: v for k, v in values.items() if k not in self.settings.locked}
 
-    def _start_changed_rules(self) -> None:
-        """A new rule counts from now, so that turning it on removes nothing at once."""
+    def _started(self) -> dict:
+        """When each rule began. A new one is now, so that turning it on removes nothing at once."""
         current = {rule: getattr(self.settings, rule) for rule in RULES}
         changed = {
             rule: (value, time.time())
             for rule, value in current.items()
             if value != self._since.get(rule, (FOREVER, 0))[0]
         }
-        if changed:
-            self._write(self._saved, {**self._since, **changed})
+        return {**self._since, **changed}
 
     def _write(self, saved: dict, since: dict) -> None:
         dates = {rule: {"value": value, "at": at} for rule, (value, at) in since.items()}
@@ -69,8 +76,7 @@ class Preferences:
         before = {name: getattr(self.settings, name) for name in changes}
         self.settings.replace(**changes)
         try:
-            self._write({**self._saved, **changes}, self._since)
-            self._start_changed_rules()
+            self._write({**self._saved, **changes}, self._started())
         except OSError:
             self.settings.replace(**before)
             raise

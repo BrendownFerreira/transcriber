@@ -140,7 +140,8 @@ for (const control of [language, translate, $("#models")]) {
 // Not remembered, so that one choice to remove never applies to the next files.
 function mediaRule() {
   const { value } = $("#after");
-  return value === "" ? {} : { media_days: value === "0" ? 0 : value };
+  // Both choices promise that something stays, so the rule for whole jobs is off too.
+  return value === "" ? {} : { media_days: value === "0" ? 0 : value, job_days: "forever" };
 }
 
 // ---- submit ----

@@ -124,13 +124,14 @@ By default nothing is removed. Two rules can change that, in the System page, in
 | `job_days` | `forever` or 1 to 3650 | the whole job, with the text |
 
 - Days count from the end of the job, or from the moment the rule changed if that is later. Turning a rule on removes nothing at once, and `0` applies only to jobs that finish afterwards.
-- `media_days` and `job_days` sent with a job replace the rules for that job.
+- `media_days` and `job_days` sent with a job replace the rules for that job. Both choices of the first page promise that something stays, so they also send `job_days: forever`.
 - A job with `keep` is never removed by a rule. A corrected transcript is not either, but its media follows the media rule.
 - With `media_days` at `0`, a failed or cancelled job keeps its media for 24 hours, so it can be retried.
 - Waiting and running jobs, and transcripts from older versions, are never touched.
-- `POST /cleanup` is a one-time order: it uses the ages in the request instead of the rules, with the same protections. Call it first without `dry_run` to see what would go.
+- When a date or a rule in a file makes no sense, nothing is removed by it: a job without a valid end or with an invalid rule of its own stays, and a rule without a valid start counts from now. A job whose `id` is not the name of its folder is skipped and left on disk.
+- `POST /cleanup` is a one-time order: it uses the ages in the request instead of the rules, with the same protections, including the 24 hours. Call it first without `dry_run` to see what would go.
 
-Rules run at start, after each job and every minute. A file in use on Windows waits for the next pass. The model leaves memory after `model_idle_minutes` without jobs (10; `0` keeps it loaded).
+Rules run at start, after each job and every minute. A file in use on Windows waits for the next pass, and its job stays listed. The lock is taken for one job at a time, so a long cleanup does not stop the others. The model leaves memory after `model_idle_minutes` without jobs (10; `0` keeps it loaded).
 
 ## Pages
 
