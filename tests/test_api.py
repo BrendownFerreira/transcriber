@@ -4,7 +4,7 @@ import pytest
 from conftest import wait_for
 
 from transcriber.core.errors import AppError
-from transcriber.routers.api import DeviceProbe
+from transcriber.routers.system import DeviceProbe
 from transcriber.services import media
 
 SRT = "1\n00:00:00,000 --> 00:00:02,480\nThe first line.\n\n2\n00:00:02,500 --> 00:00:04,000\n"
@@ -353,8 +353,8 @@ def test_system_reports_storage_and_does_not_wait_for_a_slow_device(api):
     gate.set()
     assert probe.result() == ("cuda", "Slow GPU")
 
-    (api.app.state.store.root / "x").mkdir()
-    (api.app.state.store.root / "x" / "media.bin").write_bytes(b"12345")
+    (api.app.state.store.storage.root / "x").mkdir()
+    (api.app.state.store.storage.root / "x" / "media.bin").write_bytes(b"12345")
     storage = api.client.get("/api/v1/system").json()["storage"]
     assert storage["used_bytes"] == 5 and storage["free_bytes"] > 0
 

@@ -16,7 +16,7 @@ from . import __version__
 from .core.config import Settings
 from .core.errors import AppError
 from .core.security import SecurityMiddleware, error_body
-from .routers import api, pages
+from .routers import events, jobs, pages, system, transcripts
 from .services import engine as engines
 from .services import media
 from .services.jobs import JobStore
@@ -66,7 +66,7 @@ def create_app(settings: Settings | None = None, *, engine=None, downloader=None
         settings = Settings.from_env()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
-    hub = api.Hub()
+    hub = events.Hub()
     store = JobStore(
         settings,
         engine or engines.create_engine(settings.engine, settings.device),
@@ -99,7 +99,7 @@ def create_app(settings: Settings | None = None, *, engine=None, downloader=None
     )
     app.state.store = store
     app.state.hub = hub
-    app.state.device_probe = api.DeviceProbe(store.engine)
+    app.state.device_probe = system.DeviceProbe(store.engine)
     app.state.templates = Jinja2Templates(directory=settings.templates_dir)
     app.add_middleware(
         SecurityMiddleware,
@@ -107,7 +107,8 @@ def create_app(settings: Settings | None = None, *, engine=None, downloader=None
         on_error=error_response,
     )
     app.mount("/static", StaticFiles(directory=settings.static_dir, check_dir=False), name="static")
-    app.include_router(api.router)
+    for part in (jobs, transcripts, system, events):
+        app.include_router(part.router, prefix="/api/v1")
     app.include_router(pages.router)
 
     @app.get("/health", include_in_schema=False)

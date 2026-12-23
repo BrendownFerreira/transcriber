@@ -34,7 +34,9 @@ This file is a map. The explanations are in [docs](docs/README.md); read only wh
 | Path | Holds |
 |---|---|
 | `transcriber/core` | Settings, errors, the security middleware |
-| `transcriber/services/jobs.py` | Job store and the single worker |
+| `transcriber/services/jobs.py` | The queue, the single worker and what can be done to a job |
+| `transcriber/services/pipeline.py` | The steps of one job: download, transcribe, save |
+| `transcriber/services/storage.py` | Job folders, safe writes, the storage lock and legacy transcripts |
 | `transcriber/services/engine.py` | faster-whisper (default) and openai-whisper (extra) |
 | `transcriber/services/media.py` | yt-dlp downloads and the private address guard |
 | `transcriber/services/subtitles.py` | Text and subtitle export, reflow; no input or output |
@@ -44,14 +46,15 @@ This file is a map. The explanations are in [docs](docs/README.md); read only wh
 
 ```mermaid
 flowchart LR
-    browser[Browser] -->|REST and WebSocket| api[routers/api]
+    browser[Browser] -->|REST and WebSocket| api[routers]
     scripts[Scripts] -->|REST| api
     api --> store[services/jobs]
     store --> worker[One worker thread]
-    worker --> media[services/media] --> sites[(Video sites)]
-    worker --> engine[services/engine] --> model[(Whisper model)]
+    worker --> pipeline[services/pipeline]
+    pipeline --> media[services/media] --> sites[(Video sites)]
+    pipeline --> engine[services/engine] --> model[(Whisper model)]
     api --> subtitles[services/subtitles]
-    store --> disk[(STORAGE_DIR)]
+    store --> storage[services/storage] --> disk[(STORAGE_DIR)]
 ```
 
 ## Commands

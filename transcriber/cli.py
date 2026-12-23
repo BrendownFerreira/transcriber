@@ -9,7 +9,7 @@ import uvicorn
 
 from . import __version__
 from .main import create_app
-from .services.jobs import StorageInUse
+from .services.storage import StorageInUse
 
 
 def open_when_ready(host: str, port: int) -> None:

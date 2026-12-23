@@ -8,10 +8,9 @@ from conftest import wait_for
 
 from transcriber import cli
 from transcriber.core.errors import AppError, Cancelled
-from transcriber.routers.api import receive_upload
+from transcriber.routers.uploads import receive_upload
 from transcriber.services import engine as engines
-from transcriber.services import jobs as jobs_module
-from transcriber.services import media, subtitles
+from transcriber.services import media, storage, subtitles
 
 
 def test_a_second_app_on_the_same_storage_is_refused(api, monkeypatch, capsys):
@@ -115,14 +114,14 @@ def test_downloads_cannot_start_ffmpeg(tmp_path, monkeypatch):
 
 def test_a_write_that_fails_keeps_the_old_file(tmp_path, monkeypatch):
     path = tmp_path / "job.json"
-    jobs_module.write_json(path, {"old": 1})
+    storage.write_json(path, {"old": 1})
 
     def fail(*args):
         raise OSError("disk full")
 
     monkeypatch.setattr("os.replace", fail)
     with pytest.raises(OSError):
-        jobs_module.write_json(path, {"new": 2})
+        storage.write_json(path, {"new": 2})
     assert path.read_text(encoding="utf-8") == '{"old": 1}'
     assert [p.name for p in tmp_path.iterdir()] == ["job.json"]
 
@@ -154,7 +153,7 @@ def test_a_failed_save_leaves_memory_as_it_was(api, monkeypatch):
     def fail(record):
         raise OSError("disk full")
 
-    monkeypatch.setattr(store, "_save", fail)
+    monkeypatch.setattr(store.storage, "save", fail)
     assert api.client.patch(f"/api/v1/jobs/{queued}", json={"title": "x"}).status_code == 500
     assert api.client.post(f"/api/v1/jobs/{queued}/cancel").status_code == 500
     assert api.client.post(f"/api/v1/jobs/{running}/cancel").status_code == 500

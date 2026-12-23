@@ -1,6 +1,6 @@
 # Plano: o Transcriber como ferramenta e como serviço local
 
-**Estado:** aprovado em 2026-12-22. Em andamento: fase 0.
+**Estado:** aprovado em 2026-12-22. Em andamento: fase 1.
 
 Documento de trabalho, em português. Quando uma fase termina, o que vale dela passa para as páginas em inglês que cuidam do assunto. No fim da última fase, este arquivo é apagado.
 
