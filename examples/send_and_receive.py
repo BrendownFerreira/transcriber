@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import json
 import os
+import queue
 import sys
 import threading
 import time
@@ -33,9 +34,8 @@ def is_genuine(headers, body: bytes, secret: str) -> bool:
     return abs(time.time() - int(timestamp)) < 300
 
 
-def listen(port: int, secret: str) -> tuple[HTTPServer, dict, threading.Event]:
-    received: dict = {}
-    arrived = threading.Event()
+def listen(port: int, secret: str) -> tuple[HTTPServer, queue.Queue]:
+    received: queue.Queue = queue.Queue()
 
     class Receiver(BaseHTTPRequestHandler):
         timeout = 10
@@ -50,16 +50,27 @@ def listen(port: int, secret: str) -> tuple[HTTPServer, dict, threading.Event]:
             self.send_response(204 if genuine else 401)
             self.end_headers()
             if genuine:
-                event = json.loads(body)
-                received[event["id"]] = event  # the same id may arrive twice
-                arrived.set()
+                received.put(json.loads(body))
 
         def log_message(self, *args):
             pass
 
     server = HTTPServer(("", port), Receiver)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    return server, received, arrived
+    return server, received
+
+
+def wait_for(received: queue.Queue, job_id: str, seconds: float) -> dict | None:
+    """The event of this job. Others may arrive too, and the same one may arrive twice."""
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        try:
+            event = received.get(timeout=left)
+        except queue.Empty:
+            break
+        if event["job"]["id"] == job_id:
+            return event
+    return None
 
 
 def call(url: str, data=None, **headers) -> bytes:
@@ -73,7 +84,7 @@ def call(url: str, data=None, **headers) -> bytes:
         sys.exit(f"HTTP {error.code}: {error.read().decode()}")
 
 
-def upload(api: str, path: Path, **fields) -> dict:
+def upload(api: str, path: Path, key: str, **fields) -> dict:
     boundary = uuid.uuid4().hex
     parts = "".join(
         f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'
@@ -95,8 +106,7 @@ def upload(api: str, path: Path, **fields) -> dict:
     headers = {
         "Content-Type": f"multipart/form-data; boundary={boundary}",
         "Content-Length": str(len(start) + path.stat().st_size + len(end)),
-        # Sending again with the same key returns the same job, so a retry is safe.
-        "Idempotency-Key": uuid.uuid4().hex,
+        "Idempotency-Key": key,
     }
     return json.loads(call(f"{api}/jobs", body(), **headers))
 
@@ -108,20 +118,27 @@ def main() -> None:
     parser.add_argument("--callback", required=True, help="address the server can reach here")
     parser.add_argument("--port", type=int, default=9000)
     parser.add_argument("--model", default="base")
+    parser.add_argument("--key", help="name of this work: sent again, it gives the same job")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--wait", type=float, default=3600, help="seconds")
     args = parser.parse_args()
     secret = os.environ.get("WEBHOOK_SECRET") or sys.exit("Set WEBHOOK_SECRET.")
 
-    server, received, arrived = listen(args.port, secret)
+    # Asked before the upload: a refusal in the middle of a large file may not reach us.
+    call(f"{args.api}/system")
+    server, received = listen(args.port, secret)
     try:
-        job = upload(args.api, args.file, model=args.model, callback_url=args.callback)
+        job = upload(
+            args.api,
+            args.file,
+            args.key or uuid.uuid4().hex,
+            model=args.model,
+            callback_url=args.callback,
+        )
         print(f"Sent as job {job['id']}")
-        if not arrived.wait(args.wait):
-            sys.exit("No callback came in time.")
+        event = wait_for(received, job["id"], args.wait) or sys.exit("No callback came in time.")
     finally:
         server.shutdown()
-    event = next(iter(received.values()))
     if event["event"] != "job.completed":
         sys.exit(f"{event['event']}: {event['job']['error']}")
     output = args.output or args.file.with_suffix(".srt")

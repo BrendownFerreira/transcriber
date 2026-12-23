@@ -9,5 +9,9 @@ class AppError(Exception):
         self.headers: dict[str, str] | None = headers
 
 
+def storage_full() -> AppError:
+    return AppError("storage_full", "The disk is full; remove old jobs first.", 507)
+
+
 class Cancelled(Exception):
     pass

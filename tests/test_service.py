@@ -1,15 +1,19 @@
 """What other systems rely on: the key, callbacks, repeated uploads and limits."""
 
+import contextlib
 import hashlib
 import hmac
+import io
 import json
-import os
+import queue
 import runpy
 import shutil
 import socket
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 from collections import namedtuple
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -17,11 +21,15 @@ from pathlib import Path
 import pytest
 import uvicorn
 from conftest import wait_for
+from fastapi.testclient import TestClient
+from starlette.applications import Starlette
+from starlette.routing import Mount
 from starlette.websockets import WebSocketDisconnect
 from test_cleanup import clean
 
 from transcriber.core.config import PACKAGE_DIR, Settings
 from transcriber.services import callbacks, subtitles
+from transcriber.services.cleanup import DAY, expiry
 
 KEY = "a-key-with-enough-letters"
 SECRET = "a-secret-with-enough-letters"
@@ -157,6 +165,8 @@ def test_a_new_key_ends_the_old_cookies(make_api):
         {"api_key": "ã" * 20},
         {"max_queue": -1},
         {"webhook_hosts": ("app",)},
+        {"webhook_hosts": ("http://app",), "webhook_secret": SECRET},
+        {"webhook_hosts": ("::1",), "webhook_secret": SECRET},
         {"webhook_hosts": ("app",), "webhook_secret": "short"},
     ],
 )
@@ -413,7 +423,7 @@ def test_a_retry_respects_the_queue_limit(make_api):
 @pytest.mark.parametrize("length", ["-1", "x", "1048577", None])
 def test_the_example_refuses_a_body_without_a_sane_length(length):
     example = runpy.run_path(str(EXAMPLE))
-    server, received, _ = example["listen"](0, SECRET)
+    server, received = example["listen"](0, SECRET)
     try:
         with socket.create_connection(("127.0.0.1", server.server_port), timeout=2) as client:
             line = "" if length is None else f"Content-Length: {length}\r\n"
@@ -422,7 +432,7 @@ def test_the_example_refuses_a_body_without_a_sane_length(length):
     finally:
         server.shutdown()
         server.server_close()
-    assert received == {}
+    assert received.empty()
 
 
 def test_turbo_does_not_translate(api):
@@ -450,31 +460,214 @@ def test_the_editor_offers_the_same_presets():
         assert f'value="{" ".join(map(str, preset))}"' in page
 
 
-# The example, over a real connection
+# Over a real connection
+
+
+@contextlib.contextmanager
+def serving(app, **options):
+    listener = socket.create_server(("127.0.0.1", 0))
+    server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_level="warning", **options))
+    thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]})
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{listener.getsockname()[1]}"
+    finally:
+        server.should_exit = True
+        thread.join(5)
+
+
+def test_the_key_is_asked_under_a_prefix_too(make_api):
+    api = make_api(api_key=KEY)
+    mounted = Starlette(routes=[Mount("/t", api.app)])
+    client = TestClient(mounted, base_url="http://localhost")
+    assert client.get("/t/api/v1/jobs").status_code == 401
+    assert client.get("/t/api/v1/jobs", headers=BEARER).status_code == 200
+    with serving(api.app, root_path="/t") as address:
+        for path in ("/api/v1/jobs", "/t/api/v1/jobs"):
+            with pytest.raises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(address + path, timeout=5)
+            assert error.value.code in (401, 404)
+
+
+def test_a_client_that_closes_still_reads_the_409(api):
+    store = api.app.state.store
+    assert store.claim("k") is None
+    with serving(api.app) as address:
+        size = 64 * 1024 * 1024
+        body = io.BytesIO(bytes(size))
+        headers = {
+            "Content-Length": str(size),
+            "Idempotency-Key": "k",
+            "Content-Type": "multipart/form-data; boundary=b",
+        }
+        request = urllib.request.Request(f"{address}/api/v1/jobs", body, headers)
+        with pytest.raises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(request, timeout=10)
+    assert error.value.code == 409
+
+
+def run_example(monkeypatch, media, address, *more):
+    with socket.create_server(("127.0.0.1", 0)) as free:
+        port = free.getsockname()[1]
+    arguments = [str(media), "--api", f"{address}/api/v1", "--port", str(port), "--wait", "10"]
+    arguments += ["--callback", f"http://127.0.0.1:{port}/done", *more]
+    monkeypatch.setattr(sys, "argv", [str(EXAMPLE), *arguments])
+    runpy.run_path(str(EXAMPLE), run_name="__main__")
 
 
 @pytest.mark.parametrize("key", ["", KEY])
 def test_the_example_sends_is_called_back_and_saves_subtitles(make_api, monkeypatch, tmp_path, key):
     api = make_api(webhook_hosts=("127.0.0.1",), webhook_secret=SECRET, api_key=key)
-    sockets = [socket.create_server(("127.0.0.1", 0)) for _ in range(2)]
-    port = sockets[1].getsockname()[1]
-    sockets[1].close()
-    config = uvicorn.Config(api.app, lifespan="off", log_level="warning")
-    server = uvicorn.Server(config)
-    thread = threading.Thread(target=server.run, kwargs={"sockets": sockets[:1]})
-    thread.start()
     media = tmp_path / "talk.mp3"
     media.write_bytes(b"x" * 3_000_000)
-    monkeypatch.setitem(os.environ, "WEBHOOK_SECRET", SECRET)
-    monkeypatch.setitem(os.environ, "API_KEY", key)
-    address = f"http://127.0.0.1:{sockets[0].getsockname()[1]}/api/v1"
-    arguments = [str(media), "--api", address, "--port", str(port), "--wait", "10"]
-    arguments += ["--callback", f"http://127.0.0.1:{port}/done"]
-    monkeypatch.setattr(sys, "argv", [str(EXAMPLE), *arguments])
-    try:
-        runpy.run_path(str(EXAMPLE), run_name="__main__")
-    finally:
-        server.should_exit = True
-        thread.join(5)
-    assert "The first line." in media.with_suffix(".srt").read_text("utf-8")
-    assert api.engine.seen == [b"x" * 3_000_000]
+    monkeypatch.setenv("WEBHOOK_SECRET", SECRET)
+    monkeypatch.setenv("API_KEY", key)
+    with serving(api.app) as address:
+        run_example(monkeypatch, media, address, "--key", "order-1")
+        run_example(monkeypatch, media, address, "--key", "order-2")
+        assert "The first line." in media.with_suffix(".srt").read_text("utf-8")
+        assert api.engine.seen == [b"x" * 3_000_000] * 2
+        jobs = api.client.get("/api/v1/jobs", headers=BEARER).json()
+        assert jobs["total"] == 2
+
+
+def test_the_example_says_that_the_key_is_wrong(make_api, monkeypatch, tmp_path):
+    api = make_api(webhook_hosts=("127.0.0.1",), webhook_secret=SECRET, api_key=KEY)
+    media = tmp_path / "talk.mp3"
+    media.write_bytes(b"x" * 40 * 1024 * 1024)
+    monkeypatch.setenv("WEBHOOK_SECRET", SECRET)
+    monkeypatch.setenv("API_KEY", "wrong")
+    with serving(api.app) as address, pytest.raises(SystemExit) as stopped:
+        run_example(monkeypatch, media, address)
+    assert "HTTP 401" in str(stopped.value)
+
+
+def test_the_example_waits_for_its_own_job():
+    example = runpy.run_path(str(EXAMPLE))
+    received = queue.Queue()
+    for job in ("other", "mine"):
+        received.put({"id": job, "event": "job.completed", "job": {"id": job}})
+    assert example["wait_for"](received, "mine", 5)["id"] == "mine"
+    assert example["wait_for"](received, "mine", 0.01) is None
+
+
+# When something else goes wrong
+
+
+@pytest.mark.parametrize("twice", [False, True])
+def test_a_job_that_cannot_be_saved_still_calls_back(hooked, receive, monkeypatch, twice):
+    receiver = receive()
+    hooked.engine.gate.clear()
+    job_id = hooked.upload(callback_url=receiver.url).json()["id"]
+    assert hooked.engine.started.wait(5)
+
+    def full(*args):
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as patched:
+        patched.setattr("transcriber.services.storage.write_json", full)
+        if twice:  # as at a start, after a second stop
+            store = hooked.app.state.store
+            with store.lock:
+                store.records[job_id]["restarts"] = 1
+                store._resume()
+        hooked.engine.gate.set()
+        wait_for(lambda: receiver.requests)
+        ended(hooked, job_id)
+    assert receiver.events()[0]["event"] == "job.failed"
+    hooked.client.patch(f"/api/v1/jobs/{job_id}", json={"keep": True})
+    assert callback(hooked, job_id) == {"status": "delivered", "attempts": 1}
+
+
+def test_an_impossible_address_does_not_stop_the_others(make_api, receive, monkeypatch):
+    monkeypatch.setattr(callbacks, "WAITS", (0.01,) * 4)
+    long = "a" * 64  # too long for a name on the network
+    send = callbacks.send
+
+    def refuse(url, *args):
+        if long in url:
+            long.encode("idna")  # what the socket does; the tests have no real names
+        return send(url, *args)
+
+    monkeypatch.setattr(callbacks, "send", refuse)
+    api = make_api(webhook_hosts=(long, "127.0.0.1"), webhook_secret=SECRET)
+    receiver = receive()
+    broken = api.done(callback_url=f"http://{long}/")
+    good = api.done(callback_url=receiver.url)
+    ended(api, good["id"])
+    ended(api, broken["id"])
+    assert callback(api, good["id"])["status"] == "delivered"
+    assert callback(api, broken["id"]) == {"status": "failed", "attempts": 5}
+
+
+@pytest.mark.parametrize(
+    ("url", "target"),
+    [
+        ("http://[::1]/done", ("::1", 80)),
+        ("https://[fd00::1:9000]/done", ("fd00::1:9000", 443)),
+        ("http://app:81/", ("app", 81)),
+    ],
+)
+def test_the_connection_goes_to_the_address_that_was_checked(monkeypatch, url, target):
+    seen = []
+
+    def connect(self):
+        seen.append((self.host, self.port))
+        raise OSError
+
+    monkeypatch.setattr("http.client.HTTPConnection.connect", connect)
+    monkeypatch.setattr("http.client.HTTPSConnection.connect", connect)
+    with pytest.raises(OSError):
+        callbacks.send(url, SECRET, "d", {"status": "completed"})
+    assert seen == [target]
+
+
+@pytest.mark.parametrize("answer", [b"HTTP/1.1 200 OK\r\nX: ", b""])
+def test_a_slow_answer_does_not_hold_the_others(monkeypatch, answer):
+    monkeypatch.setattr(callbacks, "TIMEOUT", 0.5)
+    listener = socket.create_server(("127.0.0.1", 0))
+
+    def trickle():
+        client, _ = listener.accept()
+        client.recv(65536)
+        client.sendall(answer)
+        with contextlib.suppress(OSError):
+            for _ in range(30):
+                time.sleep(0.1)
+                client.sendall(b"a" if answer else b"HTTP/1.1 100 Continue\r\n\r\n")
+        client.close()
+
+    threading.Thread(target=trickle, daemon=True).start()
+    began = time.monotonic()
+    with pytest.raises(OSError):
+        url = f"http://127.0.0.1:{listener.getsockname()[1]}/"
+        callbacks.send(url, SECRET, "d", {"status": "completed"})
+    assert time.monotonic() - began < 1.5
+    listener.close()
+
+
+def test_a_full_disk_when_the_job_is_saved(api, monkeypatch):
+    def full(*args):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("transcriber.services.storage.write_json", full)
+    assert api.upload().status_code == 507
+    body = {"url": "https://videos.example/v"}
+    assert api.client.post("/api/v1/jobs/url", json=body).status_code == 507
+    assert list((api.settings.storage_dir / "jobs").iterdir()) == []
+
+
+def test_the_age_of_a_job_counts_from_a_late_callback():
+    record = {
+        "status": "completed",
+        "finished_at": "2026-01-01T00:00:00Z",
+        "callback": {"status": "delivered", "ended_at": 1_790_000_000},
+    }
+    assert expiry(record, (1, 0), (1, 0))[1] == 1_790_000_000 + DAY
+    assert expiry(record, (1, 0), (1, 0))[0] < 1_790_000_000  # the media does not wait
+
+
+def test_a_page_does_not_tell_which_jobs_exist(make_api):
+    api = make_api(api_key=KEY)
+    assert api.client.get("/jobs/unknown").status_code == 200
+    assert make_api().client.get("/jobs/unknown").status_code == 404

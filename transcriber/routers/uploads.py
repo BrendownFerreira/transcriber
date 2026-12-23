@@ -8,7 +8,7 @@ from fastapi import Request
 from python_multipart.exceptions import MultipartParseError
 from python_multipart.multipart import MultipartParser, parse_options_header
 
-from ..core.errors import AppError
+from ..core.errors import AppError, storage_full
 from ..services.jobs import FREE_BYTES
 
 MAX_FIELD_BYTES = 64 * 1024
@@ -90,10 +90,6 @@ class Upload:
     def field(self, name: str) -> str | None:
         value = self.fields.get(name)
         return None if value is None else value.decode("utf-8", "replace")
-
-
-def storage_full() -> AppError:
-    return AppError("storage_full", "The disk is full; remove old jobs first.", 507)
 
 
 def declared_size(request: Request) -> int:

@@ -46,5 +46,8 @@ def expiry(
         media = finished + DAY  # time to try again
     callback = record.get("callback")
     waiting = isinstance(callback, dict) and callback.get("status") == "pending"
-    stays = record.get("edited") or waiting  # the other system still has to fetch the text
-    return media, None if stays else _due(*job_rule, finished)
+    if record.get("edited") or waiting:
+        return media, None
+    # The other system needs time to fetch the text, also when it was told late.
+    told = callback.get("ended_at", 0) if isinstance(callback, dict) else 0
+    return media, _due(*job_rule, max(finished, told))

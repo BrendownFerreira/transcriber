@@ -56,6 +56,8 @@ services:
 - `/health` and the pages stay open; the pages hold no data. Without the key they lead to `/key`, which trades it once for a cookie that scripts cannot read. "Forget the key" on the System page removes it.
 - There is one key and no roles: who has it can do everything, also delete jobs.
 - A new `API_KEY` ends every cookie.
+- A wrong key is refused at once. In the middle of a large upload the connection may close before the answer is read, so ask `GET /system` first, as the example does.
+- Behind an HTTPS proxy on another address, set `FORWARDED_ALLOW_IPS` to it, or the cookie is not marked `Secure`.
 
 ## Callbacks
 
@@ -73,11 +75,11 @@ Send `callback_url` with the file or the link. When the job is completed, fails 
 | `X-Transcriber-Signature` | `sha256=` and the HMAC-SHA256, in hexadecimal, of `<delivery>.<timestamp>.<body>` with `WEBHOOK_SECRET` |
 
 - Check the signature over the raw body, and refuse old timestamps.
-- Answer 2xx within 10 seconds and work afterwards. Anything else counts as a failure, redirects too.
+- Answer 2xx within 10 seconds, headers included, and work afterwards. Anything else counts as a failure, redirects too.
 - There are 5 attempts: at once, then after 10 seconds, 1 minute, 5 minutes and 30 minutes. They go on after a restart.
 - The same callback may arrive twice. Its `id` repeats, so drop the second one. A job that is retried makes a new callback with a new `id`.
 - `job.callback` shows `waiting`, `pending`, `delivered` or `failed`. The address is not shown.
-- The age rules do not remove a job while its callback is pending. Deleting the job by hand drops the callback.
+- The age rules do not remove a job while its callback is pending, and count its age from the delivery if that is later. Deleting the job by hand drops the callback.
 
 If callbacks do not suit you, ask `GET /jobs/{id}` every few seconds, or open the WebSocket.
 

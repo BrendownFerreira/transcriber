@@ -86,16 +86,20 @@ async def create_from_file(
     request: Request, idempotency_key: IdempotencyKey = None, jobs: JobStore = Depends(store)
 ):
     max_bytes = jobs.settings.max_upload_mb * 1024 * 1024
-    known = await asyncio.to_thread(jobs.claim, idempotency_key)
+
+    async def before_the_body(check, value):
+        try:
+            return await asyncio.to_thread(check, value)
+        except AppError:
+            await drain(request, max_bytes)
+            raise
+
+    known = await before_the_body(jobs.claim, idempotency_key)
     if known:
         await drain(request, max_bytes)
         return known
     try:
-        try:
-            await asyncio.to_thread(jobs.check_room, declared_size(request))
-        except AppError:
-            await drain(request, max_bytes)
-            raise
+        await before_the_body(jobs.check_room, declared_size(request))
         return await save_upload(request, jobs, max_bytes, idempotency_key)
     finally:
         jobs.release(idempotency_key)

@@ -1,6 +1,7 @@
 import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from urllib.parse import urlsplit
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 DEVICES = ("auto", "cuda", "cpu")
@@ -17,6 +18,14 @@ def default_storage_dir() -> Path:
     if (checkout / "pyproject.toml").is_file():
         return checkout / "storage"
     return Path.home() / ".transcriber"
+
+
+def _is_host(entry: str) -> bool:
+    try:
+        parts = urlsplit(f"//{entry}")
+        return bool(parts.hostname and parts.netloc == entry and (parts.port or True))
+    except ValueError:
+        return False
 
 
 @dataclass
@@ -53,6 +62,9 @@ class Settings:
             raise ValueError(f"MODEL_IDLE_MINUTES must be 0 to {MAX_IDLE_MINUTES}.")
         if self.max_queue < 0:
             raise ValueError("MAX_QUEUE must be 0 (no limit) or more.")
+        for host in self.webhook_hosts:
+            if not _is_host(host):
+                raise ValueError("WEBHOOK_HOSTS takes names like my-app or my-app:9000.")
         if self.webhook_hosts and len(self.webhook_secret) < MIN_KEY:
             raise ValueError(
                 f"WEBHOOK_HOSTS needs a WEBHOOK_SECRET of {MIN_KEY} characters or more."

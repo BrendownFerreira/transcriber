@@ -3,6 +3,7 @@ import hmac
 import logging
 from urllib.parse import urlsplit
 
+from starlette._utils import get_route_path
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
 from starlette.requests import HTTPConnection, Request
@@ -60,7 +61,8 @@ class SecurityMiddleware:
         if scope["type"] not in ("http", "websocket"):
             return await self.app(scope, receive, send)
 
-        rejection = self._reject(scope)
+        path = get_route_path(scope)  # what the router reads: without the prefix of a proxy
+        rejection = self._reject(scope, path)
         if scope["type"] == "websocket":
             if rejection:
                 return await send({"type": "websocket.close", "code": 1008})
@@ -74,7 +76,7 @@ class SecurityMiddleware:
                 started = True
                 headers = MutableHeaders(scope=message)
                 headers.update(SECURITY_HEADERS)
-                if scope["path"].startswith("/static/"):
+                if path.startswith("/static/"):
                     # Always revalidate, or an upgrade mixes old and new modules.
                     headers["Cache-Control"] = "no-cache"
             await send(message)
@@ -85,7 +87,7 @@ class SecurityMiddleware:
             response = JSONResponse(error_body(*rejection), status, headers)
             return await response(scope, receive, send_with_headers)
 
-        if not (scope["method"] == "POST" and scope["path"] == UPLOAD_PATH):
+        if not (scope["method"] == "POST" and path == UPLOAD_PATH):
             receive = self._capped(receive)
         try:
             await self.app(scope, receive, send_with_headers)
@@ -98,7 +100,7 @@ class SecurityMiddleware:
                 )
                 await response(scope, receive, send_with_headers)
 
-    def _reject(self, scope) -> tuple[str, str] | None:
+    def _reject(self, scope, path: str) -> tuple[str, str] | None:
         headers = Headers(scope=scope)
         host = headers.get("host", "")
         if _hostname(host) not in self.allowed:
@@ -107,7 +109,7 @@ class SecurityMiddleware:
         origin = headers.get("origin")
         if writes and origin is not None and urlsplit(origin).netloc.lower() != host.lower():
             return "origin_not_allowed", "Open the app at its own address and try again."
-        if self.api_key and scope["path"].startswith("/api/") and scope["path"] != SESSION_PATH:
+        if self.api_key and path.startswith("/api/") and path != SESSION_PATH:
             scheme, _, given = headers.get("authorization", "").partition(" ")
             cookie = HTTPConnection(scope).cookies.get(SESSION_COOKIE, "")
             if not (

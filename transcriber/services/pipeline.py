@@ -71,10 +71,9 @@ def run(store: JobStore, job_id: str, token: threading.Event) -> None:
         except Cancelled:
             pass
         except OSError:
-            logger.error("Could not save the failure of job %s", job_id, exc_info=True)
             with store.lock:
                 record = store.records[job_id]
-                record.update(status="failed", error=error, finished_at=now())
+                store.settle(record, status="failed", error=error, finished_at=now())
                 store.changed(record)
     if stage == "downloading" and not downloaded:
         store.storage.remove_media(job_id)

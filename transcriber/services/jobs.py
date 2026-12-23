@@ -1,5 +1,6 @@
 """The queue, its single worker, and what can be done to a job."""
 
+import errno
 import logging
 import shutil
 import threading
@@ -9,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ..core.config import Settings
-from ..core.errors import AppError, Cancelled
+from ..core.errors import AppError, Cancelled, storage_full
 from . import callbacks, cleanup, pipeline, subtitles
 from .engine import MODELS
 from .preferences import Preferences
@@ -58,11 +59,7 @@ class JobStore:
                 changes = {"status": "failed", "error": error, "finished_at": now()}
             else:
                 changes = {"status": "queued", "stage": "queued", "progress": 0, "restarts": 1}
-            try:
-                self._commit(record, **changes)
-            except OSError:
-                logger.error("Could not save job %s", record["id"], exc_info=True)
-                record.update(changes)
+            self.settle(record, **changes)
 
     # Lifecycle
 
@@ -91,11 +88,25 @@ class JobStore:
 
     def _commit(self, record: dict, **changes) -> None:
         """Save first, so that a failed write leaves memory as it was."""
-        if record.get("callback") and "status" in changes:
-            changes["callback"] = callbacks.after(record["callback"], changes["status"])
+        self._add_callback(record, changes)
         self.storage.save({**record, **changes})
         record.update(changes)
         self.callbacks.wake()
+
+    def settle(self, record: dict, **changes) -> None:
+        """Commit what already happened: it stands, and calls back, even if it cannot be saved."""
+        self._add_callback(record, changes)
+        record.update(changes)
+        try:
+            self.storage.save(record)
+        except OSError:
+            logger.error("Could not save job %s", record["id"], exc_info=True)
+        self.callbacks.wake()
+
+    @staticmethod
+    def _add_callback(record: dict, changes: dict) -> None:
+        if record.get("callback") and "status" in changes:
+            changes["callback"] = callbacks.after(record["callback"], changes["status"])
 
     def _emit(self, event: dict) -> None:
         for listener in self.listeners:
@@ -183,8 +194,7 @@ class JobStore:
             return None
 
     def release(self, key: str | None) -> None:
-        with self.lock:
-            self._arriving.discard(key)
+        self._arriving.discard(key)  # no lock: this runs on the event loop
 
     def _check_queue(self) -> None:
         limit = self.settings.max_queue
@@ -197,7 +207,7 @@ class JobStore:
         with self.lock:
             self._check_queue()
         if shutil.disk_usage(self.storage.root).free < size + FREE_BYTES:
-            raise AppError("storage_full", "The disk is full; remove old jobs first.", 507)
+            raise storage_full()
 
     def queue(self) -> dict:
         with self.lock:
@@ -210,7 +220,13 @@ class JobStore:
     def add(self, record: dict) -> dict:
         with self.lock:
             self._check_queue()
-            self.storage.save(record)
+            try:
+                self.storage.save(record)
+            except OSError as exc:
+                self.storage.discard(record["id"])
+                if exc.errno == errno.ENOSPC:
+                    raise storage_full() from None
+                raise
             self.records[record["id"]] = record
             self._queue.append(record["id"])
             self.changed(record)

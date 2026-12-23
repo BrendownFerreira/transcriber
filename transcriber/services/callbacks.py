@@ -7,10 +7,11 @@ import hmac
 import http.client
 import json
 import logging
-import math
+import socket
 import threading
 import time
 import uuid
+from contextlib import suppress
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
@@ -23,7 +24,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 WAITS = (10, 60, 300, 1800)  # seconds before each new attempt
-TIMEOUT = 10
+TIMEOUT = 10  # to connect, and then for the whole answer
 
 
 def is_allowed(url: str, hosts: tuple[str, ...]) -> bool:
@@ -62,16 +63,23 @@ def after(callback: dict, status: str) -> dict:
     return {**fresh, "status": "pending", "id": uuid.uuid4().hex, "next_at": time.time()}
 
 
+def _is_moment(at) -> bool:
+    return type(at) in (int, float) and 0 <= at < 2**33  # until the year 2242
+
+
 def is_valid(callback) -> bool:
     """Whether a callback read from disk can be used."""
     if not (isinstance(callback, dict) and isinstance(callback.get("url"), str)):
         return False
     if type(callback.get("attempts")) is not int:
         return False
+    if callback.get("status") == "waiting":
+        return True
+    if callback.get("status") in ("delivered", "failed"):
+        return _is_moment(callback.get("ended_at"))
     if callback.get("status") != "pending":
-        return callback.get("status") in ("waiting", "delivered", "failed")
-    at = callback.get("next_at")
-    return isinstance(callback.get("id"), str) and type(at) in (int, float) and math.isfinite(at)
+        return False
+    return isinstance(callback.get("id"), str) and _is_moment(callback.get("next_at"))
 
 
 def sign(secret: str, delivery: str, timestamp: str, body: bytes) -> str:
@@ -86,8 +94,22 @@ def send(url: str, secret: str, delivery: str, job: dict) -> int:
     parts = urlsplit(url)
     secure = parts.scheme == "https"
     kind = http.client.HTTPSConnection if secure else http.client.HTTPConnection
-    connection = kind(parts.hostname, parts.port, timeout=TIMEOUT)
+    # Without a port, http.client would read one from the end of an IPv6 address.
+    port = parts.port or (443 if secure else 80)
+    connection = kind(parts.hostname, port, timeout=TIMEOUT)
+    late = threading.Event()
+
+    def give_up(sock: socket.socket) -> None:
+        late.set()
+        with suppress(OSError):
+            sock.shutdown(socket.SHUT_RDWR)
+
+    timer = None
     try:
+        connection.connect()
+        timer = threading.Timer(TIMEOUT, give_up, (connection.sock,))
+        timer.daemon = True
+        timer.start()
         target = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
         headers = {
             "Content-Type": "application/json",
@@ -97,8 +119,13 @@ def send(url: str, secret: str, delivery: str, job: dict) -> int:
             "X-Transcriber-Signature": sign(secret, delivery, timestamp, body),
         }
         connection.request("POST", target, body, headers)
-        return connection.getresponse().status
+        status = connection.getresponse().status
+        if late.is_set():
+            raise TimeoutError
+        return status
     finally:
+        if timer:
+            timer.cancel()
         connection.close()
 
 
@@ -159,7 +186,7 @@ class Callbacks:
                 status = send(callback["url"], store.settings.webhook_secret, callback["id"], job)
                 delivered = 200 <= status < 300
                 problem = f"HTTP {status}"
-            except (OSError, http.client.HTTPException) as exc:
+            except Exception as exc:  # whatever it is, the others must go on
                 problem = type(exc).__name__
         else:
             problem, last = "its host left WEBHOOK_HOSTS", True
@@ -171,6 +198,8 @@ class Callbacks:
             new["status"] = "failed"
         else:
             new["next_at"] = time.time() + WAITS[attempts - 1]
+        if new["status"] != "pending":
+            new["ended_at"] = time.time()
         if not delivered:
             logger.warning("Callback of job %s, attempt %d: %s", job["id"], attempts, problem)
         with store.lock:

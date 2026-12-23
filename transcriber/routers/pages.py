@@ -39,7 +39,9 @@ def library(request: Request):
 
 @router.get("/jobs/{job_id}")
 def job(request: Request, job_id: str):
-    request.app.state.store.get(job_id)
+    jobs = request.app.state.store
+    if not jobs.settings.api_key:  # with a key, the page asks the API and tells nothing by itself
+        jobs.get(job_id)
     return render(request, "job.html", job_id)
 
 
