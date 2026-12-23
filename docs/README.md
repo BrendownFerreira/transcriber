@@ -6,6 +6,7 @@ Each subject has one page that owns it. Other pages link to it instead of repeat
 |---|---|
 | [features/transcription.md](features/transcription.md) | Requirements, job states, API contract, pages, editor, security and distribution |
 | [development.md](development.md) | How a change goes from plan to release |
+| [plans/2026-12-22-local-service.md](plans/2026-12-22-local-service.md) | Plan in progress, in Portuguese: settings, cleanup, service API and translation |
 | [decisions/2026-12-21-faster-whisper-default.md](decisions/2026-12-21-faster-whisper-default.md) | Why faster-whisper is the default engine |
 | [decisions/2026-12-22-windows-program.md](decisions/2026-12-22-windows-program.md) | Why Windows gets a single program |
 | [decisions/2026-12-22-python-versions.md](decisions/2026-12-22-python-versions.md) | Why Python 3.12 to 3.14 |
