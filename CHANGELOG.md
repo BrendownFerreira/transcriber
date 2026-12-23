@@ -22,6 +22,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Links from sites without a dedicated yt-dlp extractor, including direct file URLs, are no
   longer downloaded. Upload the file instead.
 - Python 3.12, 3.13 or 3.14 is required. Python 3.10 is past its end of life and no longer gets new yt-dlp versions.
+- Linux and Windows are the supported systems. macOS is not tested.
 
 ### Added
 

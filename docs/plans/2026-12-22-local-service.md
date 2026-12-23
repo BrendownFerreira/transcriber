@@ -140,7 +140,7 @@ Cada fase tem ramo próprio, testes, documentação e valor sozinha. A seguinte 
 
 | Fase | Entrega | Pronta quando |
 |---|---|---|
-| 0. Base | Os dois ramos já feitos: Python 3.12 a 3.14 e mapa das docs | Testes verdes em Windows, Linux, macOS e Docker |
+| 0. Base | Os dois ramos já feitos: Python 3.12 a 3.14 e mapa das docs | Testes verdes em Linux, Windows e Docker |
 | 1. Módulos | Divisão da seção 6, sem mudar comportamento | Os testes atuais passam sem mudar o que verificam, e o `openapi.json` sai igual |
 | 2. Limpeza | Configurações, regras, limpar agora, memória e telas | Com o padrão, nada é apagado; cada regra tem teste com relógio falso; ligar uma regra não apaga nada na hora |
 | 3. Serviço | Aviso, envio repetido, chave, fila, disco, legenda pronta e guia de uso como serviço | Um script de exemplo envia, recebe o aviso e baixa a legenda, com e sem chave, também entre dois contêineres |

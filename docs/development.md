@@ -20,7 +20,7 @@ How a change reaches users. The maintainer merges locally; everyone else opens a
    node --test tests/js/*.test.mjs
    ```
 
-5. **Push the branch** and wait for the Tests workflow to pass. It covers Windows, Linux, macOS, the container and `Transcriber.exe`.
+5. **Push the branch** and wait for the Tests workflow to pass. It covers Linux, Windows, the container and `Transcriber.exe`.
 
    ```sh
    git push -u origin fix/short-name

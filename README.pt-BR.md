@@ -54,6 +54,7 @@ O editor, para correções e legendas:
 ## Opções de instalação
 
 Para instalar pelo código-fonte ou com Docker, clone [o repositório](https://github.com/BrendownFerreira/transcriber) e entre na pasta do projeto.
+O Transcriber é testado no Linux e no Windows. Pode funcionar no macOS, mas ninguém testa lá.
 O mecanismo padrão dispensa a instalação do FFmpeg e do PyTorch.
 
 | Método | Comando | Como iniciar |
