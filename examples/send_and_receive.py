@@ -41,8 +41,10 @@ def listen(port: int, secret: str) -> tuple[HTTPServer, dict, threading.Event]:
         timeout = 10
 
         def do_POST(self):
-            size = int(self.headers.get("Content-Length") or 0)
-            body = self.rfile.read(min(size, 1024 * 1024))
+            length = self.headers.get("Content-Length", "")
+            if not (length.isdecimal() and int(length) <= 1024 * 1024):
+                return self.send_error(400)
+            body = self.rfile.read(int(length))
             genuine = is_genuine(self.headers, body, secret)
             # Answer fast, and work later: a slow answer counts as a failure and is sent again.
             self.send_response(204 if genuine else 401)

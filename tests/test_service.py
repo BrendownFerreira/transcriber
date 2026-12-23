@@ -25,6 +25,7 @@ from transcriber.services import callbacks, subtitles
 
 KEY = "a-key-with-enough-letters"
 SECRET = "a-secret-with-enough-letters"
+EXAMPLE = Path(__file__).parents[1] / "examples" / "send_and_receive.py"
 BEARER = {"Authorization": f"Bearer {KEY}"}
 
 
@@ -376,6 +377,54 @@ def test_a_full_disk_is_refused_before_and_during_the_upload(api, monkeypatch):
     assert list((api.settings.storage_dir / "jobs").iterdir()) == []
 
 
+def test_the_disk_keeps_its_reserve_when_the_size_is_not_declared(api, monkeypatch):
+    usage = namedtuple("usage", "total used free")
+    free = iter([10**12])  # room at first, and then something fills the disk
+    monkeypatch.setattr(shutil, "disk_usage", lambda path: usage(1, 1, next(free, 1000)))
+    head = b'--b\r\nContent-Disposition: form-data; name="file"; filename="a.mp3"\r\n\r\n'
+
+    def body():
+        yield head
+        for _ in range(20):
+            yield b"x" * 1024 * 1024
+        yield b"\r\n--b--\r\n"
+
+    headers = {"Content-Type": "multipart/form-data; boundary=b"}
+    response = api.client.post("/api/v1/jobs", content=body(), headers=headers)
+    assert response.status_code == 507
+    assert list((api.settings.storage_dir / "jobs").iterdir()) == []
+
+
+def test_a_retry_respects_the_queue_limit(make_api):
+    api = make_api(max_queue=1)
+    api.engine.error = RuntimeError("x")
+    failed = api.upload().json()["id"]
+    api.wait(failed, "failed")
+    api.engine.error = None
+    api.engine.gate.clear()
+    api.engine.started.clear()
+    api.upload()
+    assert api.engine.started.wait(5)
+    api.upload()
+    assert api.client.post(f"/api/v1/jobs/{failed}/retry").status_code == 429
+    assert api.job(failed)["status"] == "failed"
+
+
+@pytest.mark.parametrize("length", ["-1", "x", "1048577", None])
+def test_the_example_refuses_a_body_without_a_sane_length(length):
+    example = runpy.run_path(str(EXAMPLE))
+    server, received, _ = example["listen"](0, SECRET)
+    try:
+        with socket.create_connection(("127.0.0.1", server.server_port), timeout=2) as client:
+            line = "" if length is None else f"Content-Length: {length}\r\n"
+            client.sendall(f"POST / HTTP/1.1\r\nHost: x\r\n{line}\r\n".encode())
+            assert b" 400 " in client.recv(100)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert received == {}
+
+
 def test_turbo_does_not_translate(api):
     response = api.upload(model="large-v3-turbo", task="translate")
     assert response.status_code == 422 and response.json()["error"]["code"] == "invalid_model"
@@ -418,13 +467,12 @@ def test_the_example_sends_is_called_back_and_saves_subtitles(make_api, monkeypa
     media.write_bytes(b"x" * 3_000_000)
     monkeypatch.setitem(os.environ, "WEBHOOK_SECRET", SECRET)
     monkeypatch.setitem(os.environ, "API_KEY", key)
-    script = Path(__file__).parents[1] / "examples" / "send_and_receive.py"
     address = f"http://127.0.0.1:{sockets[0].getsockname()[1]}/api/v1"
     arguments = [str(media), "--api", address, "--port", str(port), "--wait", "10"]
     arguments += ["--callback", f"http://127.0.0.1:{port}/done"]
-    monkeypatch.setattr(sys, "argv", [str(script), *arguments])
+    monkeypatch.setattr(sys, "argv", [str(EXAMPLE), *arguments])
     try:
-        runpy.run_path(str(script), run_name="__main__")
+        runpy.run_path(str(EXAMPLE), run_name="__main__")
     finally:
         server.should_exit = True
         thread.join(5)

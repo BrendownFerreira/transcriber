@@ -189,7 +189,7 @@ class JobStore:
     def _check_queue(self) -> None:
         limit = self.settings.max_queue
         if limit and len(self._queue) >= limit:
-            message = "The queue is full; send this again later."
+            message = "The queue is full; try again later."
             raise AppError("queue_full", message, 429, {"Retry-After": "30"})
 
     def check_room(self, size: int = 0) -> None:
@@ -247,6 +247,7 @@ class JobStore:
                 )
             if record["source"]["type"] != "url" and self.storage.media(record) is None:
                 raise AppError("media_missing", "The file is gone; upload it again.", 409)
+            self._check_queue()
             self._commit(
                 record,
                 status="queued",

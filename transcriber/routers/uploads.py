@@ -1,6 +1,7 @@
 """Receives a file as multipart, straight to disk."""
 
 import errno
+import shutil
 from contextlib import suppress
 
 from fastapi import Request
@@ -8,8 +9,10 @@ from python_multipart.exceptions import MultipartParseError
 from python_multipart.multipart import MultipartParser, parse_options_header
 
 from ..core.errors import AppError
+from ..services.jobs import FREE_BYTES
 
 MAX_FIELD_BYTES = 64 * 1024
+CHECK_BYTES = 16 * 1024 * 1024  # how often the free space is checked
 
 
 def too_large(max_bytes: int) -> AppError:
@@ -89,6 +92,10 @@ class Upload:
         return None if value is None else value.decode("utf-8", "replace")
 
 
+def storage_full() -> AppError:
+    return AppError("storage_full", "The disk is full; remove old jobs first.", 507)
+
+
 def declared_size(request: Request) -> int:
     declared = request.headers.get("content-length", "")
     return int(declared) if declared.isascii() and declared.isdigit() else 0
@@ -111,14 +118,19 @@ async def receive_upload(request: Request, folder, max_bytes: int) -> Upload:
     upload = Upload(folder, max_bytes)
     parser = MultipartParser(options[b"boundary"], upload.callbacks())
     try:
+        check_at = 0
         async for chunk in request.stream():
             parser.write(chunk)
+            if upload.size >= check_at:  # the size may not be declared, or others are arriving
+                check_at = upload.size + CHECK_BYTES
+                if shutil.disk_usage(folder).free < FREE_BYTES:
+                    raise storage_full()
     except MultipartParseError:
         raise AppError("invalid_upload", "The upload is malformed; send it again.") from None
     except OSError as exc:
         if exc.errno != errno.ENOSPC:
             raise
-        raise AppError("storage_full", "The disk is full; remove old jobs first.", 507) from None
+        raise storage_full() from None
     finally:
         with suppress(OSError):  # a full disk fails again here
             upload.close()

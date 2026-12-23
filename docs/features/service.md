@@ -28,7 +28,7 @@ All of them come from the environment only. Nobody changes them from the page.
 | `API_KEY` | none | With it, the whole API asks for `Authorization: Bearer <key>`. 16 characters or more |
 | `WEBHOOK_HOSTS` | none | Hosts that may be called back, comma separated: `my-app` for any port, or `my-app:9000`. Empty turns callbacks off |
 | `WEBHOOK_SECRET` | none | Signs the callbacks. Required with `WEBHOOK_HOSTS`, 16 characters or more |
-| `MAX_QUEUE` | `0` | Jobs that may wait. `0` is no limit |
+| `MAX_QUEUE` | `0` | Jobs that may wait, counting retries. `0` is no limit |
 
 `ALLOWED_HOSTS` must have the name your system uses to reach Transcriber. Between two containers:
 
