@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import threading
-import time
 from typing import TYPE_CHECKING
 
 from ..core.errors import AppError, Cancelled
@@ -93,6 +92,8 @@ def translate(store: JobStore, job_id: str, token: threading.Event) -> None:
             record = store.records.get(job_id)
             if record is None or record["status"] != "translating" or token.is_set():
                 return
+            if job_id in store._queue:  # asked just after the transcription: it has its own turn
+                return
             language, about = next(
                 (k, t) for k, t in record["translations"].items() if t["status"] == "pending"
             )
@@ -133,8 +134,8 @@ def finish_translation(
             raise Cancelled
         record = store.records[job_id]
         name = f"transcript.{language}.json"
-        if record["translations"][language]["ready"]:  # a page open on it must notice
-            transcript["revision"] = store.storage.transcript(record, name)["revision"] + 1
+        ready = record["translations"][language]["ready"]
+        transcript["revision"] = store.storage.next_revision(record, name) if ready else 1
         store.storage.write_transcript(job_id, transcript, f"original.{language}.json")
         store.storage.write_transcript(job_id, transcript, name)
         about = {
@@ -150,7 +151,6 @@ def finish_translation(
             token,
             **changes,
             edited=store.storage.edited(record),
-            translated_at=time.time(),
         )
 
 

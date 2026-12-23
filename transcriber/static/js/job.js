@@ -134,6 +134,7 @@ async function text() {
 
 // ---- translation ----
 
+const failure = (code) => `${languageName(code)}: ${job.translations[code].error?.message ?? "The translation failed."}`;
 const PANEL = { cancel: "Cancel", retry: "Try again", again: "Translate again" };
 
 function translation(before = job) {
@@ -146,11 +147,15 @@ function translation(before = job) {
     ...ready.map((code) => link(code, languageName(code), code === version)));
 
   const pending = pendingLanguage(job);
-  const broken = Object.keys(job.translations).find((code) => job.translations[code].status === "failed");
+  const failed = (code) => job.translations[code]?.status === "failed";
+  const stale = version && job.translations[version].stale;
+  // What is on screen comes first.
+  const broken = failed(version) ? version : !stale && Object.keys(job.translations).find(failed);
   let state = null;
   if (pending) state = [pending, "cancel", `${languageName(pending)}: ${statusText(job)}`];
-  else if (broken) state = [broken, "retry", `${languageName(broken)}: ${job.translations[broken].error?.message ?? "The translation failed."}`];
-  else if (version && job.translations[version].stale) state = [version, "again", "The original was corrected after this translation."];
+  else if (broken) state = [broken, "retry", failure(broken)];
+  else if (stale) state = [version, "again", "The original was corrected after this translation."];
+  const held = document.activeElement === $("#translation-act");
   $("#translation").hidden = !state;
   $("#translate").hidden = !job.timed || Boolean(pending) || $("#text-empty").hidden === false;
   if (state) {
@@ -158,21 +163,26 @@ function translation(before = job) {
     $("#translation-text").textContent = text;
     const button = $("#translation-act");
     button.textContent = PANEL[action];
-    button.onclick = () => (action === "cancel" ? act("cancel", button) : askTranslation(code, button));
+    button.onclick = async () => {
+      if (action !== "cancel") return askTranslation(code, button);
+      await act("cancel", button);
+      if ($("#translation").hidden) $("#translate").focus({ preventScroll: true });
+    };
   }
+
+  if (held && !state) $("#translate").focus({ preventScroll: true });
 
   const done = pendingLanguage(before);
   if (!done || pending) return;
   const { status } = job.translations[done];
-  if (status === "failed") announce($("#translation-text").textContent);
+  if (status === "failed") (done === broken ? announce : toast)(failure(done));
   if (status !== "completed") return;
   announce(`${languageName(done)} translation ready`);
   if (done === version) text().catch((error) => toast(error.message));
   else toast(`${languageName(done)} translation ready. Open it above the text.`);
 }
 
-async function askTranslation(language, button) {
-  const lost = job.translations[language]?.edited;
+async function askTranslation(language, button, lost = job.translations[language]?.edited) {
   if (lost && !(await confirmDialog({
     title: "Translate again?",
     body: `The corrections made to the ${languageName(language)} text are lost. The original stays.`,
@@ -182,8 +192,10 @@ async function askTranslation(language, button) {
   try {
     update(await api(`/jobs/${id}/translations`, { method: "POST", json: { language, replace_edited: Boolean(lost) } }));
     announce($("#translation-text").textContent);
+    button.disabled = false; // it may be the one that gets the focus
     $("#translation-act").focus({ preventScroll: true });
   } catch (error) {
+    if (error.code === "translation_edited" && !lost) return await askTranslation(language, button, true);
     toast(error.message);
   } finally {
     button.disabled = false;

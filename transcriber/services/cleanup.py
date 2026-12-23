@@ -5,6 +5,7 @@ from datetime import datetime
 from ..core.config import FOREVER, MAX_DAYS
 
 DAY = 24 * 60 * 60
+LAST_MOMENT = 2e11  # about the year 8300; a date needs room to add days
 FINISHED = ("completed", "failed", "cancelled")
 
 
@@ -51,5 +52,6 @@ def expiry(
     # The other system needs time to fetch the text, also when it was told late.
     told = callback.get("ended_at", 0) if isinstance(callback, dict) else 0
     translated = record.get("translated_at", 0)
-    translated = translated if type(translated) in (int, float) else 0
+    sane = type(translated) in (int, float) and 0 <= translated < LAST_MOMENT
+    translated = translated if sane else 0
     return media, _due(*job_rule, max(finished, told, translated))

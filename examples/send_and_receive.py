@@ -146,9 +146,9 @@ def main() -> None:
     output = args.output or args.file.with_suffix(".srt")
     export = f"{args.api}/jobs/{job['id']}/export?format=srt&preset=youtube"
     if args.language:
-        failed = event["job"]["translations"].get(args.language, {}).get("error")
-        if failed:
-            sys.exit(f"The translation failed: {failed['message']}")
+        translation = event["job"]["translations"].get(args.language)
+        if translation and not translation["ready"]:  # none: it was spoken in that language
+            sys.exit(f"No translation, it was {translation['status']}: {translation['error']}")
         export += f"&language={args.language}"
     output.write_bytes(call(export))
     print(f"Saved {output}")

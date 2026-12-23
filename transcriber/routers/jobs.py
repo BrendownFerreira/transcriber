@@ -81,6 +81,7 @@ UPLOAD_SCHEMA = {
                         "language": {"type": "string"},
                         "model": {"type": "string"},
                         "task": {"type": "string", "enum": ["transcribe", "translate"]},
+                        "target_language": {"type": "string"},
                         "media_days": {"type": "string", "description": "0 to 3650, or forever"},
                         "job_days": {"type": "string", "description": "1 to 3650, or forever"},
                         "callback_url": {"type": "string", "maxLength": 2048},

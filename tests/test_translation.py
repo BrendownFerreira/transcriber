@@ -1,9 +1,12 @@
+import errno
 import json
+import shutil
+from collections import namedtuple
 
 import pytest
 from conftest import wait_for
 
-from transcriber.services import cleanup, translation
+from transcriber.services import cleanup, pipeline, translation
 from transcriber.services.storage import read_json, write_json
 
 
@@ -47,6 +50,27 @@ def test_scripts_without_spaces_are_split_and_joined():
         [segment(0, 2, "これは本です。"), segment(2, 4, "それも本です。")]
     )
     assert [translation._text(s) for s in found] == ["これは本です。", "それも本です。"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "यह घर है। वह नदी है।",
+        "یہ گھر ہے۔ وہ دریا ہے۔",
+        "Սա տուն է։ Դա գետ է։",
+        "ይህ ቤት ነው። ያ ወንዝ ነው።",
+        "「はい。」「いいえ。」",
+    ],
+)
+def test_other_scripts_end_their_sentences_too(text):
+    assert len(translation.sentences([segment(0, 4, text)])) == 2
+
+
+def test_two_people_speaking_at_once_are_not_one_sentence():
+    found = translation.sentences(
+        [segment(0, 10, "the first person goes on"), segment(2, 6, "while the second answers")]
+    )
+    assert [spoken(s) for s in found] == ["the first person goes on", "while the second answers"]
 
 
 def test_captions_of_a_translation_keep_the_times_of_the_words():
@@ -268,6 +292,30 @@ def test_corrections_are_lost_only_on_purpose(api):
     assert (made["edited"], made["revision"]) == (False, revision + 1)
 
 
+def test_a_correction_is_seen_even_when_the_job_was_not_saved(api, monkeypatch):
+    job_id = api.done(target_language="pt")["id"]
+    store = api.app.state.store
+    with monkeypatch.context() as patched:
+
+        def full(record):
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        patched.setattr(store.storage, "save", full)
+        assert put(api, job_id, "pt", "Corrigido.").status_code >= 500
+    assert text(api, job_id, "pt").text.startswith("Corrigido.")
+    assert code(ask(api, job_id)) == "translation_edited"
+
+
+@pytest.mark.parametrize("damage", [lambda f: f.unlink(), lambda f: f.write_text("")])
+def test_a_damaged_translation_is_made_again(api, damage):
+    job_id = api.done(target_language="pt")["id"]
+    damage(saved(api, job_id).with_name("transcript.pt.json"))
+    assert ask(api, job_id).status_code == 202
+    assert api.wait(job_id)["translations"]["pt"]["status"] == "completed"
+    made = api.client.get(f"/api/v1/jobs/{job_id}/transcript?language=pt").json()
+    assert made["revision"] > 1000  # no open page can hold it
+
+
 def test_a_corrected_translation_protects_the_whole_job(api):
     job_id = api.done(target_language="pt")["id"]
     put(api, job_id, "pt", "Corrigido.")
@@ -275,6 +323,66 @@ def test_a_corrected_translation_protects_the_whole_job(api):
     store = api.app.state.store
     assert store.records[job_id]["edited"]
     assert store.clean("forever", 0, dry_run=False)["jobs"] == 0
+
+
+def test_a_translation_that_fails_also_gives_the_job_more_time(api):
+    job_id = api.done()["id"]
+    api.translator.error = RuntimeError("broken")
+    ask(api, job_id)
+    api.wait(job_id)
+    assert api.app.state.store.records[job_id]["translated_at"]
+
+
+def test_a_damaged_age_does_not_hide_the_library():
+    job = {"status": "completed", "finished_at": "2026-01-01T00:00:00Z"}
+    for wrong in (1e300, float("nan"), "x"):
+        assert cleanup.expiry({**job, "translated_at": wrong}, (1, 0), (1, 0)) == cleanup.expiry(
+            job, (1, 0), (1, 0)
+        )
+
+
+# Queue and disk
+
+
+def test_a_translation_asked_as_the_transcription_ends_waits_its_turn(api, monkeypatch):
+    store = api.app.state.store
+    transcribe, translate = pipeline.transcribe, api.translator.translate
+    early = []
+
+    def asked_at_the_end(jobs, job_id, token):
+        transcribe(jobs, job_id, token)
+        if not jobs.records[job_id]["translations"]:
+            jobs.request_translation(job_id, "pt", False)
+
+    def watched(*args):
+        early.extend(store._queue)
+        return translate(*args)
+
+    monkeypatch.setattr(pipeline, "transcribe", asked_at_the_end)
+    monkeypatch.setattr(api.translator, "translate", watched)
+    job_id = api.upload().json()["id"]
+    wait_for(lambda: api.job(job_id)["translations"].get("pt", {}).get("ready"))
+    assert (early, store.queue()["waiting"]) == ([], 0)
+
+
+def test_a_deleted_job_in_the_queue_does_not_stop_the_others(api):
+    store = api.app.state.store
+    api.engine.gate.clear()
+    api.upload()
+    last = api.upload().json()["id"]
+    with store.lock:
+        store._queue.append("0" * 32)
+    api.engine.gate.set()
+    assert api.wait(last)["status"] == "completed"
+
+
+def test_a_translation_is_refused_when_the_disk_is_full(api, monkeypatch):
+    job_id = api.done()["id"]
+    usage = namedtuple("usage", "total used free")
+    monkeypatch.setattr(shutil, "disk_usage", lambda path: usage(1, 1, 1000))
+    refused = ask(api, job_id)
+    assert (refused.status_code, code(refused)) == (507, "storage_full")
+    assert api.job(job_id)["status"] == "completed"
 
 
 def test_the_age_of_a_job_counts_from_its_last_translation():
@@ -339,6 +447,19 @@ def test_damaged_translations_do_not_hide_the_job(make_api):
         write_json(saved(api, job_id), {**read_json(saved(api, job_id)), "translations": wrong})
     api = make_api()
     assert [api.job(job_id)["translations"] for job_id in ids] == [{}, {}, {}]
+
+
+def test_one_unreadable_translation_does_not_take_the_others(make_api):
+    api = make_api()
+    job_id = api.done(target_language="pt")["id"]
+    put(api, job_id, "pt", "Corrigido.")
+    api.app.state.store.stop()
+    record = read_json(saved(api, job_id))
+    record["translations"]["es"] = {"status": "from a newer version"}
+    write_json(saved(api, job_id), record)
+    api = make_api()
+    assert list(api.job(job_id)["translations"]) == ["pt"]
+    assert code(ask(api, job_id)) == "translation_edited"
 
 
 def test_a_job_saved_before_translations_can_be_translated(make_api):

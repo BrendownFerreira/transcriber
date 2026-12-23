@@ -35,6 +35,7 @@ MADLAD_CODES = {"jw": "jv", "tl": "fil"}
 BATCH = 8  # sentences between two looks at a cancel
 MAX_SENTENCE = 400  # characters; the models lose text when they get much more
 MAX_LINE, _, MAX_SECONDS = subtitles.PRESETS["youtube"]
+OVERLAP = 0.5  # seconds that the times of two words may cross by mistake
 MAX_CUE = 76  # characters: two lines, with room for where the words break
 
 
@@ -67,14 +68,17 @@ def text_language(record: dict) -> str | None:
     return "en" if record["options"]["task"] == "translate" else record["language"]
 
 
-def is_valid(translations) -> bool:
-    """Whether the translations of a job read from disk can be used."""
-    return isinstance(translations, dict) and all(
-        code in TARGETS
+def usable(translations) -> dict:
+    """The translations of a job read from disk that this version understands."""
+    if not isinstance(translations, dict):
+        return {}
+    return {
+        code: about
+        for code, about in translations.items()
+        if code in TARGETS
         and isinstance(about, dict)
         and about.get("status") in ("pending", "completed", "failed", "cancelled")
-        for code, about in translations.items()
-    )
+    }
 
 
 def available() -> list[dict]:
@@ -157,9 +161,11 @@ def sentences(segments: list[dict]) -> list[list[dict]]:
         following = words[index + 1] if index + 1 < len(words) else None
         if following is None:
             break
-        ended = word["text"].rstrip("\"'”’»)]").endswith(subtitles.SENTENCE_END)
-        paused = following["start"] - word["end"] >= subtitles.PAUSE
-        if (ended and not following["text"][:1].islower()) or paused or size >= MAX_SENTENCE:
+        ended = word["text"].rstrip("\"'”’»)]」』「『").endswith(subtitles.SENTENCE_END)
+        silence = following["start"] - word["end"]
+        # Going back in time is another person, speaking at once.
+        apart = silence >= subtitles.PAUSE or silence < -OVERLAP
+        if (ended and not following["text"][:1].islower()) or apart or size >= MAX_SENTENCE:
             result.append([])
             size = 0
     return [sentence for sentence in result if sentence]

@@ -92,9 +92,10 @@ const chosenModel = () => $("#models input:checked")?.value;
 
 function options() {
   const english = target.value === "en"; // Whisper does it alone, without a second model
+  const spoken = target.value === language.value;
   return {
     language: language.value || null, model: chosenModel() ?? null,
-    task: english ? "translate" : "transcribe", target_language: english ? null : target.value || null,
+    task: english && !spoken ? "translate" : "transcribe", target_language: english ? null : target.value || null,
   };
 }
 

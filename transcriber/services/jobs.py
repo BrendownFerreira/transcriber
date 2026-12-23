@@ -57,9 +57,10 @@ class JobStore:
             if record.get("callback") and not callbacks.is_valid(record["callback"]):
                 logger.error("Dropping the unreadable callback of job %s", record["id"])
                 record["callback"] = None
-            if not translation.is_valid(record.setdefault("translations", {})):
-                logger.error("Dropping the unreadable translations of job %s", record["id"])
-                record["translations"] = {}
+            kept = translation.usable(record.setdefault("translations", {}))
+            if kept != record["translations"]:
+                logger.error("Dropping unreadable translations of job %s", record["id"])
+                record["translations"] = kept
             if record["status"] == "completed" and self._pending(record):
                 self._resume_translation(record)
             if record["status"] not in RUNNING:
@@ -145,7 +146,8 @@ class JobStore:
 
     def _queue_moved(self) -> None:
         for job_id in self._queue:
-            self.changed(self.records[job_id])
+            if job_id in self.records:  # an error here would end the worker
+                self.changed(self.records[job_id])
 
     def public(self, record: dict) -> dict:
         with self.lock:
@@ -326,10 +328,13 @@ class JobStore:
             if language == translation.text_language(record):
                 raise AppError("invalid_language", "The transcript is already in it.", 422)
             known = record["translations"].get(language, {})
-            if known.get("edited") and not replace_edited:
+            # The file counts too: a full disk or damage can leave the record behind it.
+            name = file_name("transcript", language)
+            edited = known.get("edited") or self.storage.corrected(record, name)
+            if edited and not replace_edited:
                 message = "Someone corrected this translation; send replace_edited to lose that."
                 raise AppError("translation_edited", message, 409)
-            self._check_queue()
+            self.check_room()
             self._commit(
                 record,
                 **self.translation_starts(record, translation.text_language(record), language),
@@ -364,6 +369,7 @@ class JobStore:
             "stage": "done",
             "progress": 100,
             "translations": {**record["translations"], language: about},
+            "translated_at": time.time(),  # also after a failure, to leave time to ask again
         }
 
     def delete(self, job_id: str) -> None:

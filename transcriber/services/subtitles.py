@@ -14,7 +14,7 @@ FORMATS = {
     "txt": "text/plain",
     "json": "application/json",
 }
-SENTENCE_END = (".", "!", "?", "…", "。", "！", "？", "؟")
+SENTENCE_END = (".", "!", "?", "…", "。", "！", "？", "؟", "।", "۔", "։", "።", "។", "။")
 PAUSE = 2.0  # seconds of silence that start a paragraph in TXT
 PARAGRAPH = 400  # characters after which the next sentence starts a paragraph
 ARROW = re.compile("-{2,}>")

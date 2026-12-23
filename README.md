@@ -40,7 +40,7 @@ When the job finishes, its text opens, ready to copy or save as TXT.
 - **Make subtitles:** export SRT or VTT. Split, merge and retime lines, and rewrap them for YouTube or Shorts/Reels.
 - **Keep everything:** the library stores the media and text on your computer, with search.
 
-![Finished transcript as running text, with buttons to copy, export and edit it](docs/assets/screenshots/transcript.png)
+![Finished transcript as running text, with buttons to copy, export, edit and translate it](docs/assets/screenshots/transcript.png)
 
 ![File and link inputs, language and model options, and the live queue](docs/assets/screenshots/new.png)
 
@@ -50,7 +50,7 @@ The editor, for corrections and subtitles:
 
 ![Library with a search field, status filter and export actions for saved jobs](docs/assets/screenshots/library.png)
 
-<img src="docs/assets/screenshots/mobile.png" width="280" alt="Transcript on a phone, with the text below the copy, export and edit buttons">
+<img src="docs/assets/screenshots/mobile.png" width="280" alt="Transcript on a phone, with the text below the copy, export, edit and translate buttons">
 
 ## Install options
 

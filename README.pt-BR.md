@@ -40,7 +40,7 @@ Quando a transcrição terminar, o texto abre, pronto para copiar ou salvar em T
 - **Fazer legendas:** exporte em SRT ou VTT. Divida, junte e ajuste os tempos das linhas, e refaça as quebras para o YouTube ou Shorts/Reels.
 - **Guardar tudo:** a biblioteca mantém a mídia e o texto no seu computador, com busca.
 
-![Transcrição pronta em texto corrido, com botões para copiar, exportar e editar](docs/assets/screenshots/transcript.png)
+![Transcrição pronta em texto corrido, com botões para copiar, exportar, editar e traduzir](docs/assets/screenshots/transcript.png)
 
 ![Opções de arquivo ou link, idioma e modelo, com a fila em andamento](docs/assets/screenshots/new.png)
 
@@ -50,7 +50,7 @@ O editor, para correções e legendas:
 
 ![Biblioteca com busca, filtro de status e opções de exportação das transcrições salvas](docs/assets/screenshots/library.png)
 
-<img src="docs/assets/screenshots/mobile.png" width="280" alt="Transcrição no celular, com o texto abaixo dos botões de copiar, exportar e editar">
+<img src="docs/assets/screenshots/mobile.png" width="280" alt="Transcrição no celular, com o texto abaixo dos botões de copiar, exportar, editar e traduzir">
 
 ## Opções de instalação
 

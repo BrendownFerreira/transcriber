@@ -37,5 +37,6 @@ NLLB was left out because its license forbids commercial use.
 
 - Only the pairs in the test were read by a person. MADLAD offers about 95 more languages, with unknown quality.
 - Errors of the transcription pass to the translation, so the text should be corrected first. The app marks a translation as outdated when the original changes.
+- Thai, Lao, Khmer and Burmese are written without spaces, so their captions are not cut and can be long.
 - An abbreviation such as "Dr." ends a sentence too early.
 - On disk, a job that is being translated is `completed`: a version without translations opens it normally.

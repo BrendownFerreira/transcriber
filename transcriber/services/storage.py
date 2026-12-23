@@ -229,6 +229,20 @@ class Storage:
             return self._legacy_transcript(record)
         raise AppError("not_ready", "The transcript is not ready yet.", 409)
 
+    def next_revision(self, record: dict, name: str) -> int:
+        """For a text that is written again: a page still open on the old one must notice."""
+        try:
+            return self.transcript(record, name)["revision"] + 1
+        except (AppError, OSError, ValueError, KeyError, TypeError):
+            return int(time.time())  # missing or damaged; no page can hold a number so high
+
+    def corrected(self, record: dict, name: str) -> bool:
+        """Whether this text has corrections that can still be read."""
+        try:
+            return bool(read_json(self.folder(record["id"]) / name)["edited"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+
     def edited(self, record: dict) -> bool:
         """Whether someone corrected the text or a translation; in doubt, yes."""
         try:

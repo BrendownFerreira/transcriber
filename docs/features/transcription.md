@@ -137,8 +137,8 @@ Errors always look like `{"error": {"code": "snake_case", "message": "one Englis
 - `language` in the transcript and export routes picks a version. Without it, or with the language of the transcript, the answer is the original. Each version has its own corrections and revisions.
 - When the speech is already in `target_language`, nothing is translated and `translations` stays `{}`.
 - `ready` says there is text to read. It stays true while a translation is made again, and the older text is served until the new one is done; it cannot be corrected meanwhile.
-- `stale` says the original changed after the translation.
-- A failed or cancelled translation does not change the job, which is `completed`. The reason is in `translations.<language>.error`.
+- `stale` says the original changed after the translation. A version without translations does not mark it.
+- A failed or cancelled translation does not change the job, which is `completed`. The reason of a failure is in `translations.<language>.error`.
 - `task: translate` is Whisper's own translation to English. It replaces the original, which counts as English from then on.
 - One model is in memory at a time: the transcription model leaves before the translation model loads. Which model does which pair, and why, is in the [decision](../decisions/2026-12-23-translation-models.md).
 
@@ -156,7 +156,7 @@ By default nothing is removed. Two rules can change that, in the System page, in
 - A job with `keep` is never removed by a rule. A corrected transcript or translation is not either, but its media follows the media rule.
 - With `media_days` at `0`, a failed or cancelled job keeps its media for 24 hours, so it can be retried.
 - A job whose [callback](service.md#callbacks) is still pending stays, but its media follows the media rule.
-- The age of a job counts from its last translation, if that is later. The age of its media does not.
+- The age of a job counts from the end of its last translation, good or bad, if that is later. The age of its media does not.
 - Waiting and running jobs, and transcripts from older versions, are never touched.
 - When a date or a rule in a file makes no sense, nothing is removed by it: a job without a valid end or with an invalid rule of its own stays, and a rule without a valid start counts from now. A job whose `id` is not the name of its folder is skipped and left on disk.
 - `POST /cleanup` is a one-time order: it uses the ages in the request instead of the rules, with the same protections, including the 24 hours. Call it first without `dry_run` to see what would go.
