@@ -48,17 +48,35 @@
     <div>
       <h1 data-title dir="auto"></h1>
       <p class="hint" id="text-facts"></p>
+      <nav class="versions" id="versions" aria-label="Language of the text" hidden></nav>
       <p class="hint storage-line"><span id="text-expiry"></span> <button class="btn btn-quiet" type="button" id="keep" hidden></button></p>
     </div>
     <p class="hint" id="text-old">This transcript comes from an older version, which kept no times. You can read, copy and export the text. To edit it or get subtitles, transcribe the file again.</p>
+    <div class="translation" id="translation" hidden>
+      <p id="translation-text"></p>
+      <button class="btn" type="button" id="translation-act"></button>
+    </div>
     <div class="actions">
       <button class="btn btn-primary" type="button" id="text-copy">{{ icon("copy") }}Copy text</button>
       <button class="btn" type="button" id="text-export">{{ icon("download") }}Export</button>
       <div class="menu" id="text-export-menu" popover></div>
       <a class="btn" id="to-editor" href="?view=editor">{{ icon("pencil") }}Edit and subtitles</a>
+      <button class="btn" type="button" id="translate" hidden>{{ icon("translate") }}Translate</button>
     </div>
     <p id="text-empty" hidden>No speech was found. Transcribe the file again with another model or language.</p>
     <article class="plain-text" id="text" aria-label="Transcript"></article>
+    <dialog id="translate-dialog" aria-labelledby="translate-title">
+      <form method="dialog">
+        <h2 id="translate-title">Translate the text</h2>
+        <p>The original stays. Each version is corrected and exported on its own.</p>
+        <div class="field">
+          <label for="translate-to">To</label>
+          <select class="input" id="translate-to" aria-describedby="translate-hint"></select>
+          <p class="hint" id="translate-hint"></p>
+        </div>
+        <div class="dialog-actions"><button class="btn" value="">Cancel</button><button class="btn btn-primary" value="yes">Translate</button></div>
+      </form>
+    </dialog>
   </div>
 
   <div class="editor" id="editor" hidden>
@@ -66,6 +84,7 @@
       <div class="editor-title">
         <a class="btn btn-quiet" id="to-text" href="/jobs/{{ job_id }}" title="Back to the text">{{ icon("file") }}<span>Text</span></a>
         <h1 data-title dir="auto"></h1>
+        <span class="hint" id="editor-language"></span>
         <button class="btn btn-quiet btn-icon" type="button" data-cmd="rename" title="Rename" aria-label="Rename">{{ icon("pencil") }}</button>
         <button class="save" type="button" id="save" data-cmd="save" data-state="saved" title="Save now"><span id="save-text">Saved</span></button>
       </div>

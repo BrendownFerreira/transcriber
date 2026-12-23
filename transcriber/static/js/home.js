@@ -1,7 +1,7 @@
 import { api, upload, watch } from "./api.js";
 import {
   $, announce, confirmCancel, el, errorLine, formatBytes, formatDate, formatDuration, icon, isActive, knowModels, modelSize, plural,
-  showProgress, statusLabel, statusText, sync, syncRows, toast,
+  showProgress, statusLabel, statusText, sync, syncRows, toast, translationModel,
 } from "./ui.js";
 
 const SAVED = "transcriber.options";
@@ -17,7 +17,7 @@ const HINTS = [
 const form = $("#new-job");
 const url = $("#url");
 const language = $("#language");
-const translate = $("#translate");
+const target = $("#target");
 let file = null;
 let system = null;
 let current = null; // upload in progress
@@ -91,19 +91,41 @@ addEventListener("drop", (e) => {
 const chosenModel = () => $("#models input:checked")?.value;
 
 function options() {
-  return { language: language.value || null, model: chosenModel() ?? null, task: translate.checked ? "translate" : "transcribe" };
+  const english = target.value === "en"; // Whisper does it alone, without a second model
+  return {
+    language: language.value || null, model: chosenModel() ?? null,
+    task: english ? "translate" : "transcribe", target_language: english ? null : target.value || null,
+  };
+}
+
+function targetHint(model) {
+  if (!target.value) return "The text stays in the spoken language.";
+  if (target.value === language.value) return "It is the spoken language, so nothing is translated.";
+  if (target.value === "en") {
+    return /turbo/.test(model ?? "")
+      ? "The turbo model was not trained to translate. Choose another model."
+      : "The transcription model writes the text in English.";
+  }
+  const missing = (source) => {
+    const found = system?.translation.models.find((m) => m.id === translationModel(source, target.value));
+    return found && !found.downloaded ? modelSize(found) : "";
+  };
+  const text = "Translated after the transcription. You get both texts.";
+  if (language.value || target.value !== "pt") {
+    const size = missing(language.value);
+    return size ? `${text} The first time downloads ${size}.` : text;
+  }
+  const sizes = [missing("en") && `${missing("en")} for English`, missing("") && `${missing("")} for other languages`].filter(Boolean);
+  return sizes.length ? `${text} The first time downloads ${sizes.join(", or ")}.` : text;
 }
 
 function optionsChanged() {
   const { model } = options();
   const info = system?.models.find((m) => m.id === model);
-  const turbo = translate.checked && /turbo/.test(model ?? "");
-  $("#translate-hint").textContent = turbo
-    ? "The turbo model was not trained to translate. Choose another model."
-    : translate.checked ? "English text, whatever the spoken language." : "Off: the text stays in the spoken language.";
+  $("#target-hint").textContent = targetHint(model);
   $("#summary").textContent = info
     ? [language.value ? language.selectedOptions[0].text : "Language detected", `${info.label} model`,
-      translate.checked ? "translated to English" : null, info.downloaded ? null : `downloads ${modelSize(info) || "the model"} first`].filter(Boolean).join(", ")
+      target.value && target.value !== language.value ? `translated to ${target.selectedOptions[0].text}` : null, info.downloaded ? null : `downloads ${modelSize(info) || "the model"} first`].filter(Boolean).join(", ")
     : "";
 }
 
@@ -117,12 +139,14 @@ function modelRow(model, checked) {
 
 async function loadSystem() {
   system = await api("/system");
-  knowModels(system.models);
+  knowModels(system);
   renderQueue();
   const saved = JSON.parse(localStorage.getItem(SAVED) ?? "{}");
   language.append(...system.languages.map((l) => el("option", { value: l.code }, l.name)));
   if (system.languages.some((l) => l.code === saved.language)) language.value = saved.language;
-  translate.checked = saved.task === "translate";
+  target.append(...system.translation.languages.map((l) => el("option", { value: l.code }, l.name)));
+  const wanted = saved.task === "translate" ? "en" : saved.target_language;
+  if (system.translation.languages.some((l) => l.code === wanted)) target.value = wanted;
   const model = system.models.some((m) => m.id === saved.model) ? saved.model : system.default_model;
   $("#models").replaceChildren(...system.models.map((m) => modelRow(m, m.id === model)));
   $("#limit").textContent = `Up to ${formatBytes(system.max_upload_mb * 1024 ** 2)}. The file stays on this computer.`;
@@ -130,7 +154,7 @@ async function loadSystem() {
   optionsChanged();
 }
 
-for (const control of [language, translate, $("#models")]) {
+for (const control of [language, target, $("#models")]) {
   control.addEventListener("change", () => {
     localStorage.setItem(SAVED, JSON.stringify(options()));
     optionsChanged();
@@ -250,7 +274,7 @@ function queueRow(job) {
   row.link.textContent = job.title;
   row.cancel.setAttribute("aria-label", `Cancel ${job.title}`);
   row.line.replaceChildren(statusLabel(job), ...(job.duration ? [formatDuration(job.duration)] : []));
-  row.bar.hidden = job.status === "queued";
+  row.bar.hidden = job.stage === "queued";
   showProgress(row.bar, job);
   return row.root;
 }
@@ -290,7 +314,7 @@ watch({
   },
   onSync: async () => {
     const [newest, ...active] = await Promise.all(
-      ["", "&status=queued", "&status=downloading", "&status=transcribing"].map((filter) => api(`/jobs?limit=200${filter}`)));
+      ["", "&status=queued", "&status=downloading", "&status=transcribing", "&status=translating"].map((filter) => api(`/jobs?limit=200${filter}`)));
     jobs.clear();
     for (const page of [newest, ...active]) for (const job of page.items) jobs.set(job.id, job);
     renderQueue();

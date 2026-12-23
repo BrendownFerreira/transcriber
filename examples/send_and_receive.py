@@ -118,6 +118,7 @@ def main() -> None:
     parser.add_argument("--callback", required=True, help="address the server can reach here")
     parser.add_argument("--port", type=int, default=9000)
     parser.add_argument("--model", default="base")
+    parser.add_argument("--language", help="translate the subtitles to it, such as pt")
     parser.add_argument("--key", help="name of this work: sent again, it gives the same job")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--wait", type=float, default=3600, help="seconds")
@@ -134,6 +135,7 @@ def main() -> None:
             args.key or uuid.uuid4().hex,
             model=args.model,
             callback_url=args.callback,
+            **({"target_language": args.language} if args.language else {}),
         )
         print(f"Sent as job {job['id']}")
         event = wait_for(received, job["id"], args.wait) or sys.exit("No callback came in time.")
@@ -142,7 +144,13 @@ def main() -> None:
     if event["event"] != "job.completed":
         sys.exit(f"{event['event']}: {event['job']['error']}")
     output = args.output or args.file.with_suffix(".srt")
-    output.write_bytes(call(f"{args.api}/jobs/{job['id']}/export?format=srt&preset=youtube"))
+    export = f"{args.api}/jobs/{job['id']}/export?format=srt&preset=youtube"
+    if args.language:
+        failed = event["job"]["translations"].get(args.language, {}).get("error")
+        if failed:
+            sys.exit(f"The translation failed: {failed['message']}")
+        export += f"&language={args.language}"
+    output.write_bytes(call(export))
     print(f"Saved {output}")
 
 

@@ -1,6 +1,6 @@
 import { api, watch } from "./api.js";
 import {
-  $, confirmDelete, el, errorLine, expiryText, exportLinks, formatDate, formatDuration, icon, isActive, knowModels, languageName, plural, renameInline,
+  $, askedLanguage, confirmDelete, el, errorLine, expiryText, exportLinks, formatDate, formatDuration, icon, isActive, knowModels, languageName, plural, renameInline,
   setKeep, statusLabel, syncRows, toast, wireMenu,
 } from "./ui.js";
 
@@ -41,6 +41,7 @@ function facts(job) {
     job.duration && formatDuration(job.duration),
     language,
     job.options.task === "translate" && "translated to English",
+    ...Object.entries(job.translations).filter(([, t]) => t.ready).map(([code]) => `translated to ${languageName(code)}`),
     job.source.type === "legacy" && "from an older version, text only",
     job.status === "failed" && job.error?.message,
     expiryText(job),
@@ -79,8 +80,8 @@ function row(job) {
   wireMenu(moreButton, more);
 
   const actions = el("div", { class: "job-actions" });
-  if (job.status === "completed") {
-    const menu = el("div", { class: "menu", popover: true }, exportLinks(job));
+  if (job.status === "completed" || job.status === "translating") {
+    const menu = el("div", { class: "menu", popover: true }, exportLinks(job, askedLanguage(job)));
     const button = el("button", { class: "btn", type: "button", "aria-label": `Export ${job.title}` }, icon("download"), "Export");
     wireMenu(button, menu);
     actions.append(button, menu);
@@ -120,7 +121,7 @@ function replace(job) {
 // Progress changes only words, and an open menu or a rename must survive any update.
 function patchRow(node, job) {
   const before = node.job;
-  if (before.status === job.status && before.title === job.title && before.keep === job.keep) {
+  if (before.status === job.status && before.title === job.title && before.keep === job.keep && askedLanguage(before) === askedLanguage(job)) {
     node.querySelector(".status").replaceWith(statusLabel(job));
     node.querySelector(".job-main .hint").textContent = facts(job);
     node.job = job;
@@ -174,8 +175,8 @@ $("#clear").addEventListener("click", () => {
 $("#more").addEventListener("click", () => reload({ append: true }));
 
 reload();
-api("/system").then(({ models }) => {
-  knowModels(models);
+api("/system").then((system) => {
+  knowModels(system);
   for (const node of list.children) if (node.job.stage === "loading_model") patchRow(node, node.job);
 }).catch(() => {}); // only the size of a model comes from it
 watch({

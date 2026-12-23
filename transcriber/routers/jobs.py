@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from ..core.config import FOREVER, MAX_DAYS
 from ..core.errors import AppError
-from ..services import callbacks
+from ..services import callbacks, translation
 from ..services import engine as engines
 from ..services.jobs import JobStore
 from ..services.media import check_url, media_extension, media_kind
@@ -22,10 +22,20 @@ router = APIRouter()
 # Sending the same key again returns the first job instead of making another.
 IdempotencyKey = Annotated[str | None, Header(min_length=1, max_length=200)]
 
-Status = Literal["queued", "downloading", "transcribing", "completed", "failed", "cancelled"]
+Status = Literal[
+    "queued", "downloading", "transcribing", "translating", "completed", "failed", "cancelled"
+]
 
 
-def job_options(jobs: JobStore, language: str | None, model: str | None, task: str | None) -> dict:
+def check_target(language: str) -> str:
+    if language not in translation.TARGETS:
+        raise AppError("invalid_language", "Pick a language from the translation list.", 422)
+    return language
+
+
+def job_options(
+    jobs: JobStore, language: str | None, model: str | None, task: str | None, target: str | None
+) -> dict:
     language = None if language in (None, "", "auto") else language
     model = model or jobs.settings.default_model
     task = task or "transcribe"
@@ -37,7 +47,8 @@ def job_options(jobs: JobStore, language: str | None, model: str | None, task: s
         raise AppError("invalid_task", "The task must be transcribe or translate.", 422)
     if task == "translate" and "turbo" in model:
         raise AppError("invalid_model", "The turbo model cannot translate; pick another one.", 422)
-    return {"language": language, "model": model, "task": task}
+    target = check_target(target) if target else None
+    return {"language": language, "model": model, "task": task, "target_language": target}
 
 
 def form_days(name: str, text: str | None, least: int) -> int | str | None:
@@ -112,7 +123,11 @@ async def save_upload(request: Request, jobs: JobStore, max_bytes: int, key: str
     try:
         upload = await receive_upload(request, folder, max_bytes)
         options = job_options(
-            jobs, upload.field("language"), upload.field("model"), upload.field("task")
+            jobs,
+            upload.field("language"),
+            upload.field("model"),
+            upload.field("task"),
+            upload.field("target_language"),
         )
         kept = retention(
             form_days("media_days", upload.field("media_days"), 0),
@@ -140,6 +155,7 @@ class UrlJob(BaseModel):
     language: str | None = None
     model: str | None = None
     task: str | None = None
+    target_language: str | None = None
     media_days: MediaDays | None = None
     job_days: JobDays | None = None
     callback_url: str | None = Field(None, max_length=2048)
@@ -155,7 +171,7 @@ def create_from_url(
     try:
         jobs.check_room()
         url = check_url(body.url)
-        options = job_options(jobs, body.language, body.model, body.task)
+        options = job_options(jobs, body.language, body.model, body.task, body.target_language)
         callback = callbacks.new_callback(body.callback_url, jobs.settings.webhook_hosts)
         record = new_record(jobs.storage.new_id(), url, {"type": "url", "url": url}, options)
         record.update(retention(body.media_days, body.job_days))
@@ -207,6 +223,16 @@ def cancel_job(job_id: str, jobs: JobStore = Depends(store)):
 @router.post("/jobs/{job_id}/retry")
 def retry_job(job_id: str, jobs: JobStore = Depends(store)):
     return jobs.retry(job_id)
+
+
+class Translation(BaseModel):
+    language: str
+    replace_edited: bool = False
+
+
+@router.post("/jobs/{job_id}/translations", status_code=202)
+def translate_job(job_id: str, body: Translation, jobs: JobStore = Depends(store)):
+    return jobs.request_translation(job_id, check_target(body.language), body.replace_edited)
 
 
 @router.delete("/jobs/{job_id}", status_code=204)

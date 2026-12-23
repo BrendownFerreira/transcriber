@@ -85,7 +85,7 @@ def to_vtt(segments: list[dict]) -> str:
     return "\n".join(blocks)
 
 
-def _join(text: str, more: str) -> str:
+def join(text: str, more: str) -> str:
     bare = not text or re.match(f"[{NO_SPACE}]", text[-1]) or re.match(f"[{NO_SPACE}]", more)
     return text + more if bare else f"{text} {more}"
 
@@ -101,7 +101,7 @@ def to_txt(segments: list[dict], timed: bool = True) -> str:
         if not last or full or start - last_end >= PAUSE:
             paragraphs.append("")
         for line in text.split("\n"):
-            paragraphs[-1] = _join(paragraphs[-1], line)
+            paragraphs[-1] = join(paragraphs[-1], line)
         last_end = end
     return "\n\n".join(paragraphs) + "\n" if paragraphs else ""
 
@@ -116,11 +116,11 @@ def export(transcript: dict, fmt: str) -> str:
     return {"srt": to_srt, "vtt": to_vtt}[fmt](transcript["segments"])
 
 
-def _tokens(seg: dict) -> list[dict]:
+def tokens_of(seg: dict) -> list[dict]:
     """Split a segment into timed words; `space` says whether it is preceded by one."""
     text = ""
     for line in filter(None, (" ".join(line.split()) for line in seg["text"].split("\n"))):
-        text = _join(text, line)
+        text = join(text, line)
     words = seg.get("words") or []
     if words and "".join("".join(w["text"].split()) for w in words) == text.replace(" ", ""):
         tokens, position = [], 0
@@ -166,7 +166,7 @@ def _split_long(tokens: list[dict], width: int):
             }
 
 
-def _wrap(tokens: list[dict], width: int) -> list[str]:
+def wrap(tokens: list[dict], width: int) -> list[str]:
     lines: list[str] = []
     for token in tokens:
         glue = " " if token["space"] else ""
@@ -189,11 +189,11 @@ def reflow(
     result = []
     for seg in segments:
         chunks: list[list[dict]] = []
-        for token in _split_long(_tokens(seg), max_chars_per_line):
+        for token in _split_long(tokens_of(seg), max_chars_per_line):
             current = chunks[-1] if chunks else None
             if (
                 current
-                and len(_wrap([*current, token], max_chars_per_line)) <= max_lines
+                and len(wrap([*current, token], max_chars_per_line)) <= max_lines
                 and token["end"] - current[0]["start"] <= max_duration
                 and not (
                     current[-1]["text"].endswith(SENTENCE_END)
@@ -220,7 +220,7 @@ def reflow(
                 "id": ident,
                 "start": round(start, 3),
                 "end": round(max(end, start + 0.001), 3),
-                "text": "\n".join(_wrap(chunk, max_chars_per_line)),
+                "text": "\n".join(wrap(chunk, max_chars_per_line)),
             }
             if seg.get("words"):
                 cue["words"] = [

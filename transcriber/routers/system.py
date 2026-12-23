@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Request
 
 from .. import __version__
 from ..services import engine as engines
+from ..services import translation
 from ..services.jobs import JobStore
 from .deps import model_ids, store
 
@@ -34,6 +35,10 @@ def system(request: Request, jobs: JobStore = Depends(store)):
         "models": models,
         "default_model": jobs.settings.default_model,
         "languages": [{"code": c, "name": n} for c, n in engines.LANGUAGES.items()],
+        "translation": {
+            "models": translation.available(),
+            "languages": [{"code": c, "name": n} for c, n in translation.TARGETS.items()],
+        },
         "queue": jobs.queue(),
         "key_required": bool(jobs.settings.api_key),
         "max_upload_mb": jobs.settings.max_upload_mb,

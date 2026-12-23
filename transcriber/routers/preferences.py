@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..core.config import FOREVER, MAX_DAYS, MAX_IDLE_MINUTES
 from ..core.errors import AppError
 from ..services import engine as engines
+from ..services import translation
 from ..services.jobs import JobStore
 from .deps import JobDays, MediaDays, model_ids, store
 
@@ -57,4 +58,7 @@ def clean(body: Cleanup, jobs: JobStore = Depends(store)):
 
 @router.delete("/models/{model_id}", status_code=204)
 def remove_model(model_id: str, jobs: JobStore = Depends(store)):
-    jobs.remove_model(model_id, lambda: engines.remove_download(jobs.engine.name, model_id))
+    if model_id in translation.MODELS:
+        jobs.remove_model(model_id, lambda: translation.remove_download(model_id))
+    else:
+        jobs.remove_model(model_id, lambda: engines.remove_download(jobs.engine.name, model_id))

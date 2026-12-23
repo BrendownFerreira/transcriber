@@ -83,6 +83,12 @@ Send `callback_url` with the file or the link. When the job is completed, fails 
 
 If callbacks do not suit you, ask `GET /jobs/{id}` every few seconds, or open the WebSocket.
 
+## Text in another language
+
+Send `target_language` with the file, and ask for that version when the callback comes: `GET /jobs/{id}/export?format=srt&preset=youtube&language=pt`. The callback waits for the translation. A failed translation still ends in `job.completed`, because the original text is there, so check `job.translations.pt.ready`. When the speech was already in that language, `translations` is empty and `language=pt` gives the original.
+
+A job that is translated later, with `POST /jobs/{id}/translations`, makes a new callback. See [Translation](transcription.md#translation).
+
 ## Sending again without a duplicate
 
 When a connection drops, you cannot know whether the file arrived. Send an `Idempotency-Key` header, 1 to 200 characters that name this work, such as your own record id. The same key returns the job that exists, with whatever was sent the first time. It lasts as long as the job.

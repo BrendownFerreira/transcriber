@@ -49,19 +49,24 @@ class Reflow(BaseModel):
 
 
 @router.get("/jobs/{job_id}/transcript")
-def get_transcript(job_id: str, jobs: JobStore = Depends(store)):
-    return jobs.transcript(job_id)
+def get_transcript(job_id: str, language: str | None = None, jobs: JobStore = Depends(store)):
+    return jobs.transcript(job_id, language)
 
 
 @router.put("/jobs/{job_id}/transcript")
-def put_transcript(job_id: str, body: TranscriptUpdate, jobs: JobStore = Depends(store)):
+def put_transcript(
+    job_id: str,
+    body: TranscriptUpdate,
+    language: str | None = None,
+    jobs: JobStore = Depends(store),
+):
     segments = [s.model_dump() for s in body.segments]
-    return jobs.save_transcript(job_id, body.revision, segments)
+    return jobs.save_transcript(job_id, body.revision, segments, language)
 
 
 @router.post("/jobs/{job_id}/transcript/reset")
-def reset_transcript(job_id: str, jobs: JobStore = Depends(store)):
-    return jobs.reset_transcript(job_id)
+def reset_transcript(job_id: str, language: str | None = None, jobs: JobStore = Depends(store)):
+    return jobs.reset_transcript(job_id, language)
 
 
 @router.post("/jobs/{job_id}/transcript/reflow")
@@ -76,9 +81,9 @@ def reflow_transcript(job_id: str, body: Reflow, jobs: JobStore = Depends(store)
     }
 
 
-def attachment(title: str, ext: str) -> str:
+def attachment(title: str, ext: str, language: str | None = None) -> str:
     name = "".join(c for c in title if c.isprintable() and c not in '\\/:*?"<>|').strip(" .")
-    name = f"{name[:120] or 'transcript'}.{ext}"
+    name = f"{name[:120] or 'transcript'}{f'.{language}' if language else ''}.{ext}"
     ascii_name = name.encode("ascii", "replace").decode().replace("?", "_").replace(";", "_")
     return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name, safe='')}"
 
@@ -88,19 +93,22 @@ def export_job(
     job_id: str,
     format: Literal["srt", "vtt", "txt", "json"],
     preset: Literal["youtube", "shorts"] | None = None,
+    language: str | None = None,
     jobs: JobStore = Depends(store),
 ):
     if preset and format not in ("srt", "vtt"):
         raise AppError("invalid_request", "A preset is only for srt and vtt.", 422)
-    transcript = jobs.transcript(job_id)
+    transcript = jobs.transcript(job_id, language)
     if preset and transcript["timed"]:
         segments = subtitles.reflow(transcript["segments"], *subtitles.PRESETS[preset])
         transcript = {**transcript, "segments": segments}
     content = subtitles.export(transcript, format)
+    title = jobs.get(job_id)["title"]
+    name = attachment(title, format, language)
     return Response(
         content.encode("utf-8", "replace"),
         media_type=f"{subtitles.FORMATS[format]}; charset=utf-8",
-        headers={"Content-Disposition": attachment(jobs.get(job_id)["title"], format)},
+        headers={"Content-Disposition": name},
     )
 
 

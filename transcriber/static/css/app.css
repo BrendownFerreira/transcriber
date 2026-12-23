@@ -181,7 +181,7 @@ select.input {
 .status[data-status="completed"] { color: var(--green); }
 .status[data-status="failed"] { color: var(--red); }
 .status[data-status="cancelled"] { color: var(--muted); }
-.status[data-status="downloading"], .status[data-status="transcribing"] { color: var(--primary); }
+.status[data-status="downloading"], .status[data-status="transcribing"], .status[data-status="translating"] { color: var(--primary); }
 
 /* ---- checks ---- */
 
@@ -353,6 +353,11 @@ dialog form, .dialog-body { display: grid; gap: 1rem; }
 .facts + .btn { margin-top: 1rem; }
 .plain-text { max-width: 70ch; font-size: 1.0625rem; line-height: 1.65; overflow-wrap: anywhere; }
 .plain-text p + p { margin-top: 0.5rem; }
+.versions { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.25rem 0; }
+.versions[hidden], .translation[hidden] { display: none; }
+.versions a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.versions a[aria-current] { color: inherit; font-weight: 600; text-decoration: underline 2px; text-underline-offset: 0.35em; }
+.translation { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 
 /* ---- system ---- */
 

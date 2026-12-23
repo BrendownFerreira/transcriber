@@ -1,7 +1,7 @@
-import { api, exportText, watch } from "./api.js";
+import { api, exportText, transcriptPath, watch } from "./api.js";
 import {
-  $, announce, confirmCancel, confirmDelete, el, errorLine, expiryText, exportLinks, formatDuration, isActive, knowModels, languageName, modelSize, setKeep, showProgress,
-  statusText, toast, wireMenu,
+  $, announce, askedLanguage, confirmCancel, confirmDelete, confirmDialog, el, errorLine, expiryText, exportLinks, formatDuration, isActive, knowModels, languageName,
+  modelSize, pendingLanguage, setKeep, showProgress, statusText, textLanguage, toast, translationModel, wireMenu,
 } from "./ui.js";
 
 const id = $("#job").dataset.id;
@@ -9,6 +9,8 @@ let job = null;
 let opened = false; // the transcript is on screen: later events only refresh the title
 let editor = null;
 let models = [];
+let targets = null; // languages and models of translation
+let version = null; // language of the translation on screen, null for the original
 let announced = "";
 
 function show(view) {
@@ -36,7 +38,7 @@ function facts() {
   const list = {
     Model: modelName(),
     Language: job.language ? languageName(job.language) : "Detected from the audio",
-    Translation: options.task === "translate" ? "To English" : null,
+    Translation: options.task === "translate" ? "To English" : options.target_language && `To ${languageName(options.target_language)}`,
     Duration: job.duration ? formatDuration(job.duration) : null,
     Link: source.url,
     Storage: expiryText(job) || null,
@@ -93,11 +95,18 @@ async function finished() {
   opened = true;
   try {
     document.title = `${job.title} - Transcriber`;
-    if (!job.timed || new URLSearchParams(location.search).get("view") !== "editor") return await text();
-    const transcript = await api(`/jobs/${id}/transcript`);
+    const query = new URLSearchParams(location.search);
+    const asked = query.get("language");
+    version = asked ? (job.translations[asked]?.ready ? asked : null) : askedLanguage(job);
+    const here = version ?? textLanguage(job) ?? "";
+    $("#to-editor").href = `?view=editor&language=${here}`;
+    $("#to-text").href = `/jobs/${id}?language=${here}`;
+    if (!job.timed || query.get("view") !== "editor") return await text();
+    $("#editor-language").textContent = Object.values(job.translations).some((t) => t.ready) ? languageName(here) : "";
+    const transcript = await api(transcriptPath(id, version));
     const { openEditor } = await import("./editor.js");
     show("editor"); // measured by the editor, so it is visible first
-    editor = openEditor(job, transcript);
+    editor = openEditor(job, transcript, version);
   } catch (error) {
     opened = false;
     if (error.status === 404) missing();
@@ -106,20 +115,101 @@ async function finished() {
 }
 
 async function text() {
-  const content = await exportText(id);
+  const content = await exportText(id, version);
   $("#text").replaceChildren(...content.split(/\n+/).filter(Boolean).map((line) => el("p", { dir: "auto" }, line)));
   $("#text-facts").textContent = [
     job.duration && formatDuration(job.duration),
     job.language && languageName(job.language),
-    job.options.task === "translate" && "translated to English",
+    version && `translated to ${languageName(version)}`,
+    !version && job.options.task === "translate" && "translated to English",
   ].filter(Boolean).join(", ");
-  $("#text-export-menu").replaceChildren(...exportLinks(job));
+  $("#text-export-menu").replaceChildren(...exportLinks(job, version));
   $("#text-old").hidden = job.timed;
   $("#to-editor").hidden = !job.timed;
   $("#text-empty").hidden = Boolean(content);
   $("#text-copy").disabled = !content;
+  translation();
   show("view-text");
 }
+
+// ---- translation ----
+
+const PANEL = { cancel: "Cancel", retry: "Try again", again: "Translate again" };
+
+function translation(before = job) {
+  const ready = Object.keys(job.translations).filter((code) => job.translations[code].ready);
+  const link = (code, label, current) => el("a", { href: `?language=${code}`, "aria-current": current && "true" }, label);
+  const original = textLanguage(job);
+  $("#versions").hidden = !ready.length;
+  $("#versions").replaceChildren(
+    link(original ?? "original", `${original ? languageName(original) : "Original"} (original)`, !version),
+    ...ready.map((code) => link(code, languageName(code), code === version)));
+
+  const pending = pendingLanguage(job);
+  const broken = Object.keys(job.translations).find((code) => job.translations[code].status === "failed");
+  let state = null;
+  if (pending) state = [pending, "cancel", `${languageName(pending)}: ${statusText(job)}`];
+  else if (broken) state = [broken, "retry", `${languageName(broken)}: ${job.translations[broken].error?.message ?? "The translation failed."}`];
+  else if (version && job.translations[version].stale) state = [version, "again", "The original was corrected after this translation."];
+  $("#translation").hidden = !state;
+  $("#translate").hidden = !job.timed || Boolean(pending) || $("#text-empty").hidden === false;
+  if (state) {
+    const [code, action, text] = state;
+    $("#translation-text").textContent = text;
+    const button = $("#translation-act");
+    button.textContent = PANEL[action];
+    button.onclick = () => (action === "cancel" ? act("cancel", button) : askTranslation(code, button));
+  }
+
+  const done = pendingLanguage(before);
+  if (!done || pending) return;
+  const { status } = job.translations[done];
+  if (status === "failed") announce($("#translation-text").textContent);
+  if (status !== "completed") return;
+  announce(`${languageName(done)} translation ready`);
+  if (done === version) text().catch((error) => toast(error.message));
+  else toast(`${languageName(done)} translation ready. Open it above the text.`);
+}
+
+async function askTranslation(language, button) {
+  const lost = job.translations[language]?.edited;
+  if (lost && !(await confirmDialog({
+    title: "Translate again?",
+    body: `The corrections made to the ${languageName(language)} text are lost. The original stays.`,
+    action: "Translate again",
+  }))) return;
+  button.disabled = true;
+  try {
+    update(await api(`/jobs/${id}/translations`, { method: "POST", json: { language, replace_edited: Boolean(lost) } }));
+    announce($("#translation-text").textContent);
+    $("#translation-act").focus({ preventScroll: true });
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function translateHint() {
+  const model = targets.models.find((m) => m.id === translationModel(textLanguage(job), $("#translate-to").value));
+  $("#translate-hint").textContent = model.downloaded ? "" : `The first time downloads ${modelSize(model)}. Later it works offline.`;
+}
+$("#translate-to").addEventListener("change", translateHint);
+$("#translate").addEventListener("click", () => {
+  if (!targets) return toast("Still reading the languages. Try again in a moment.");
+  const select = $("#translate-to");
+  const languages = targets.languages.filter(({ code }) => code !== textLanguage(job));
+  select.replaceChildren(...languages.map(({ code, name }) => el("option", { value: code }, name)));
+  const mine = navigator.language.split("-")[0];
+  if (languages.some(({ code }) => code === mine)) select.value = mine;
+  translateHint();
+  $("#translate-dialog").returnValue = "";
+  $("#translate-dialog").showModal();
+});
+$("#translate-dialog").addEventListener("close", ({ target }) => {
+  if (target.returnValue === "yes") askTranslation($("#translate-to").value, $("#translate"));
+});
+
 $("#text-copy").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText([...$("#text").children].map((p) => p.textContent).join(job.timed ? "\n\n" : "\n"));
@@ -150,13 +240,17 @@ $("#keep").addEventListener("click", async ({ currentTarget }) => {
 });
 
 function update(next) {
+  const before = job ?? next;
   job = next;
   storage();
   for (const title of document.querySelectorAll("[data-title]")) title.textContent = job.title;
-  if (opened) return;
+  if (opened) {
+    if (!$("#view-text").hidden) translation(before);
+    return;
+  }
   facts();
-  if (isActive(job)) progress();
-  else if (job.status === "completed") finished();
+  if (job.status === "completed" || job.status === "translating") finished();
+  else if (isActive(job)) progress();
   else stopped();
 }
 
@@ -197,7 +291,8 @@ async function refresh() {
 
 api("/system").then((system) => {
   models = system.models;
-  knowModels(models);
+  targets = system.translation;
+  knowModels(system);
   if (job && !opened) update(job);
 }).catch(() => {}); // only names and sizes come from it
 

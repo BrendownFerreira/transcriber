@@ -29,7 +29,9 @@ uses [Semantic Versioning](https://semver.org/).
 - The whole transcript opens as text in paragraphs, with copy and export to TXT, SRT, VTT and JSON.
 - An editor to correct the text while listening, and to adjust lines and times for subtitles.
 - A job queue with cancel and retry. A job interrupted by a restart starts again by itself, once.
-- Choice of language, model and translation per job.
+- Choice of language and model per job.
+- Translation of the text to other languages, with the original kept: English to Portuguese with OPUS-MT, other pairs with
+  MADLAD-400. Each version is corrected and exported on its own. A model downloads the first time it is used.
 - Media is kept after transcription, so it can be played while editing.
 - Optional cleanup of media and jobs by age, off by default, on the System page and in the API. A job can be kept, or bring its own rule.
 - Default model changed on the System page, and downloaded models removed there.

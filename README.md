@@ -33,7 +33,8 @@ When the job finishes, its text opens, ready to copy or save as TXT.
 
 - **Transcribe files:** interviews, classes, meetings, podcasts and videos. Add several and they run one after another.
 - **Transcribe links:** paste a YouTube video or another site supported by yt-dlp.
-- **Choose how:** pick the language and the model, or translate speech into English.
+- **Choose how:** pick the language and the model.
+- **Translate:** get the text and the subtitles in another language and keep the original. English to Portuguese uses a small model (227 MB); other pairs use a larger one (2.8 GB). Each downloads on first use.
 - **Use the text:** read it in paragraphs, copy it, or export TXT for a document and JSON for scripts.
 - **Correct it while you listen:** each line plays from its place in the recording. Replace a misspelled name throughout, and restore the original if you need it.
 - **Make subtitles:** export SRT or VTT. Split, merge and retime lines, and rewrap them for YouTube or Shorts/Reels.
@@ -77,7 +78,7 @@ There is no PyPI release or published container image yet.
 | | |
 | --- | --- |
 | Your media and transcripts | `.transcriber` in your user folder, or `storage/` in a source checkout. The **System** page shows the exact place. |
-| Whisper models | `.cache/huggingface` in your user folder. Other AI tools can share it. |
+| Whisper and translation models | `.cache/huggingface` in your user folder. Other AI tools can share it. |
 | Update | Download the program again, run `pipx install --force git+https://github.com/BrendownFerreira/transcriber`, or `git pull` and `docker compose up -d --build` |
 | Remove | Delete the program or run `pipx uninstall transcriber`, then delete the folders above if you no longer want what is in them |
 
@@ -108,6 +109,8 @@ Once `status` is `completed`, download the text. Use `srt`, `vtt` or `json` for 
 ```sh
 curl --fail "$api/jobs/$id/export?format=txt" -o clip.txt
 ```
+
+For subtitles in another language, add `-F 'target_language=pt'` to the upload and `&language=pt` to the download.
 
 To use it from another system, with a callback when the text is ready, see [Transcriber as a service](docs/features/service.md). The [API contract](docs/features/transcription.md) has URL imports, transcript revisions and WebSocket events.
 
@@ -172,4 +175,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and checks. Include a regressio
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Models are downloaded from their authors and have their own licenses. Translation uses [OPUS-MT](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-pt) by the University of Helsinki (CC BY 4.0) and [MADLAD-400](https://huggingface.co/google/madlad400-3b-mt) by Google (Apache 2.0), converted for CTranslate2.

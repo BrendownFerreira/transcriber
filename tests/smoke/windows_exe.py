@@ -1,4 +1,4 @@
-"""Run a built Transcriber.exe and transcribe a second of sound with it.
+"""Run a built Transcriber.exe, transcribe a second of sound and translate a sentence with it.
 
 Usage: python tests/smoke/windows_exe.py dist/Transcriber.exe
 """
@@ -17,8 +17,8 @@ PORT = "8765"
 API = f"http://127.0.0.1:{PORT}/api/v1"
 
 
-def call(path, data=None, headers=None):
-    request = urllib.request.Request(API + path, data=data, headers=headers or {})
+def call(path, data=None, headers=None, method=None):
+    request = urllib.request.Request(API + path, data, headers or {}, method=method)
     with urllib.request.urlopen(request, timeout=30) as response:
         return response.read()
 
@@ -51,6 +51,7 @@ with wave.open(sound, "wb") as out:
 body = b"".join(
     [
         b'--x\r\nContent-Disposition: form-data; name="model"\r\n\r\ntiny\r\n',
+        b'--x\r\nContent-Disposition: form-data; name="language"\r\n\r\nen\r\n',
         b'--x\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\n\r\n',
         sound.getvalue(),
         b"\r\n--x--\r\n",
@@ -72,6 +73,17 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         assert job["status"] == "completed", job["error"]
         call(f"/jobs/{job_id}/export?format=srt")
         print("transcription ok")
+        # The sound is silence, so the sentence to translate is written by hand.
+        typed = {"id": "s1", "start": 0, "end": 1, "text": "The house is blue."}
+        text = json.dumps({"revision": 1, "segments": [typed]}).encode()
+        json_type = {"Content-Type": "application/json"}
+        call(f"/jobs/{job_id}/transcript", text, json_type, "PUT")
+        call(f"/jobs/{job_id}/translations", b'{"language": "pt"}', json_type)
+        job = wait(300, finished)
+        assert job["translations"]["pt"]["ready"], job["translations"]
+        srt = call(f"/jobs/{job_id}/export?format=srt&language=pt").decode()
+        assert "casa" in srt.lower(), srt
+        print("translation ok")
     finally:
         # The visible process is a launcher; its child is the server.
         subprocess.run(["taskkill", "/PID", str(server.pid), "/T", "/F"], capture_output=True)

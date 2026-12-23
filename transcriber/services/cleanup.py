@@ -50,4 +50,6 @@ def expiry(
         return media, None
     # The other system needs time to fetch the text, also when it was told late.
     told = callback.get("ended_at", 0) if isinstance(callback, dict) else 0
-    return media, _due(*job_rule, max(finished, told))
+    translated = record.get("translated_at", 0)
+    translated = translated if type(translated) in (int, float) else 0
+    return media, _due(*job_rule, max(finished, told, translated))

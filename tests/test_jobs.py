@@ -5,7 +5,7 @@ from transcriber.core.errors import AppError
 SHAPE = {
     "id", "title", "source", "status", "progress", "stage", "queue_position", "options",
     "language", "duration", "media", "timed", "segment_count", "created_at", "finished_at",
-    "error", "callback", "keep", "media_expires_at", "expires_at",
+    "error", "callback", "keep", "translations", "media_expires_at", "expires_at",
 }  # fmt: skip
 
 
@@ -18,7 +18,12 @@ def test_upload_becomes_a_completed_job_with_the_whole_transcript(api):
     assert job["title"] == "会议记录"
     assert job["progress"] == 100 and job["stage"] == "done" and job["error"] is None
     assert job["media"] == {"kind": "audio", "available": True}
-    assert job["options"] == {"language": None, "model": "base", "task": "transcribe"}
+    assert job["options"] == {
+        "language": None,
+        "model": "base",
+        "task": "transcribe",
+        "target_language": None,
+    }
     transcript = api.client.get(f"/api/v1/jobs/{job['id']}/transcript").json()
     assert transcript["revision"] == 1 and transcript["timed"] and not transcript["edited"]
     assert [s["text"] for s in transcript["segments"]] == ["The first line.", "Second line."]

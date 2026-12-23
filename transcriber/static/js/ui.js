@@ -81,14 +81,26 @@ export function languageName(code) {
   try { return names.of(code); } catch { return code; }
 }
 
-export const isActive = (job) => ["queued", "downloading", "transcribing"].includes(job.status);
+export const isActive = (job) => ["queued", "downloading", "transcribing", "translating"].includes(job.status);
+
+// The translation someone asked for with the job, once it can be read. Null is the original text.
+export function askedLanguage(job) {
+  const language = job.options.target_language;
+  return language && job.translations[language]?.ready ? language : null;
+}
+export const pendingLanguage = (job) => Object.keys(job.translations).find((code) => job.translations[code].status === "pending");
+export const textLanguage = (job) => (job.options.task === "translate" ? "en" : job.language);
+
+// Only this pair has a small model of its own. The server decides the same way.
+export const translationModel = (source, target) => (source === "en" && target === "pt" ? "opus-mt-en-pt" : "madlad400-3b");
 
 // The models of /system, so that every screen can tell a download from a load.
 let models = [];
-export const knowModels = (list) => { models = list; };
+export const knowModels = (system) => { models = [...system.models, ...system.translation.models]; };
 
 function loadingText(job) {
-  const model = models.find((m) => m.id === job.options.model);
+  const id = job.status === "translating" ? job.translations[pendingLanguage(job)]?.model : job.options.model;
+  const model = models.find((m) => m.id === id);
   if (!model || model.downloaded) return "Loading model";
   return ["Downloading model", modelSize(model)].filter(Boolean).join(", ");
 }
@@ -99,6 +111,9 @@ export function statusText(job) {
     case "queued": return job.queue_position ? `Waiting, number ${job.queue_position}` : "Waiting";
     case "downloading": return `Downloading${percent}`;
     case "transcribing": return job.stage === "loading_model" ? loadingText(job) : `Transcribing${percent}`;
+    case "translating":
+      if (job.stage === "queued") return job.queue_position ? `Waiting to translate, number ${job.queue_position}` : "Waiting to translate";
+      return job.stage === "loading_model" ? loadingText(job) : `Translating${percent}`;
     case "completed": return "Completed";
     case "failed": return "Failed";
     default: return "Cancelled";
@@ -106,7 +121,7 @@ export function statusText(job) {
 }
 
 const STATUS_ICONS = {
-  queued: "more", downloading: "download", transcribing: "lines", completed: "check", failed: "warning", cancelled: "close",
+  queued: "more", downloading: "download", transcribing: "lines", translating: "translate", completed: "check", failed: "warning", cancelled: "close",
 };
 export const statusLabel = (job) =>
   el("span", { class: "status", "data-status": job.status }, icon(STATUS_ICONS[job.status]), statusText(job));
@@ -219,10 +234,10 @@ const FORMATS = [
 ];
 
 // before() may save pending edits; the download starts only if it resolves to true.
-export function exportLinks(job, before = async () => true) {
+export function exportLinks(job, language = null, before = async () => true) {
   return FORMATS.filter(([format]) => job.timed || format === "txt").map(([format, use]) =>
     el("a", {
-      href: exportUrl(job.id, format), download: true, title: use,
+      href: exportUrl(job.id, format, language), download: true, title: use,
       onclick: async (e) => {
         if (e.currentTarget.dataset.ready) return delete e.currentTarget.dataset.ready;
         e.preventDefault();

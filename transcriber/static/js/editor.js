@@ -1,13 +1,14 @@
-import { api, mediaUrl } from "./api.js";
+import { api, mediaUrl, transcriptPath } from "./api.js";
 import * as captions from "./captions.js";
 import { Ribbon } from "./ribbon.js";
 import { commandFor, wireSingleKeys } from "./shortcuts.js";
-import { $, announce, confirmDelete, confirmDialog, el, errorLine, exportLinks, renameInline, setIcon, swatch, toast, wireMenu } from "./ui.js";
+import { $, announce, confirmDelete, confirmDialog, el, errorLine, exportLinks, renameInline, setIcon, swatch, textLanguage, toast, wireMenu } from "./ui.js";
 import { VirtualList } from "./virtual-list.js";
 
 const { formatTime, parseTime } = captions;
 
-export function openEditor(job, transcript) {
+// version is the language of a translation, or null for the original text.
+export function openEditor(job, transcript, version = null) {
   const root = $("#editor");
   const player = $("#player");
   const jobId = job.id;
@@ -63,7 +64,7 @@ export function openEditor(job, transcript) {
     const sent = list();
     firstChange = 0;
     setSave("saving", "Saving");
-    saving = api(`/jobs/${jobId}/transcript`, { method: "PUT", json: { revision, segments: sent } })
+    saving = api(transcriptPath(jobId, version), { method: "PUT", json: { revision, segments: sent } })
       .then((answer) => {
         ({ revision, edited } = answer);
         saved = sent;
@@ -104,7 +105,7 @@ export function openEditor(job, transcript) {
     clearTimeout(timer);
     const resolve = (keepMine) => async () => {
       try {
-        const theirs = await api(`/jobs/${jobId}/transcript`);
+        const theirs = await api(transcriptPath(jobId, version));
         ({ revision, edited } = theirs);
         conflict = false;
         showAlert();
@@ -172,7 +173,7 @@ export function openEditor(job, transcript) {
 
   // ---- list ----
 
-  const lang = job.options.task === "translate" ? "en" : transcript.language;
+  const lang = version ?? textLanguage(job);
 
   let cursor = null; // where the person last was in a text, for a split after leaving it
   const rows = new VirtualList($("#scroller"), {
@@ -571,13 +572,13 @@ export function openEditor(job, transcript) {
   async function reset() {
     const sure = await confirmDialog({
       title: "Restore the original captions?",
-      body: "The captions go back to what the transcription produced. You can still undo it while this page is open.",
+      body: "The captions go back to what the transcription or the translation produced. You can still undo it while this page is open.",
       action: "Restore original",
     });
     if (!sure) return;
     if (!(await flush())) return toast("Not restored: your last edits could not be saved");
     try {
-      const original = await api(`/jobs/${jobId}/transcript/reset`, { method: "POST" });
+      const original = await api(transcriptPath(jobId, version, "/reset"), { method: "POST" });
       ({ revision, edited } = original);
       saved = original.segments;
       commit(original.segments);
@@ -769,7 +770,7 @@ export function openEditor(job, transcript) {
 
   wireSingleKeys(root);
   wireMenu($("#more-button"), $("#more-menu"));
-  $("#export-menu").append(...exportLinks(job, async () => {
+  $("#export-menu").append(...exportLinks(job, version, async () => {
     const ok = await flush();
     if (!ok) toast("Not exported: your last edits could not be saved");
     return ok;

@@ -179,13 +179,15 @@ class Engine:
         raise NotImplementedError
 
 
-class FasterWhisperEngine(Engine):
-    name = "faster-whisper"
-
+class CTranslate2Engine(Engine):
     def cuda_available(self) -> bool:
         import ctranslate2
 
         return ctranslate2.get_cuda_device_count() > 0 and load_cuda_libraries()
+
+
+class FasterWhisperEngine(CTranslate2Engine):
+    name = "faster-whisper"
 
     def _create(self, model: str, device: str):
         import ctranslate2

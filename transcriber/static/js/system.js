@@ -146,7 +146,7 @@ function show(system) {
   };
   $("#facts").replaceChildren(...Object.entries(facts).filter(([, value]) => value)
     .flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
-  $("#models").replaceChildren(...system.models.map((model) => el("tr", {},
+  $("#models").replaceChildren(...[...system.models, ...system.translation.models].map((model) => el("tr", {},
     el("td", {}, el("strong", {}, model.label), model.id === system.default_model ? " (default)" : ""),
     el("td", {}, modelSize(model)),
     el("td", {}, model.downloaded

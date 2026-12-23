@@ -11,21 +11,27 @@ from pathlib import Path
 
 from ..core.config import Settings
 from ..core.errors import AppError, Cancelled, storage_full
-from . import callbacks, cleanup, pipeline, subtitles
+from . import callbacks, cleanup, pipeline, subtitles, translation
 from .engine import MODELS
 from .preferences import Preferences
-from .storage import RUNNING, Storage, now
+from .storage import ACTIVE, RUNNING, Storage, now
 
 logger = logging.getLogger(__name__)
 
 TICK = 60
+TRANSLATION_KEYS = ("status", "ready", "stale", "edited", "model", "error")
 FREE_BYTES = 64 * 1024 * 1024  # left on the disk for transcripts and the system
 
 
+def file_name(name: str, version: str | None) -> str:
+    return f"{name}.{version}.json" if version else f"{name}.json"
+
+
 class JobStore:
-    def __init__(self, settings: Settings, engine, downloader):
+    def __init__(self, settings: Settings, engine, downloader, translator):
         self.settings = settings
         self.engine = engine
+        self.translator = translator
         self.downloader = downloader
         self.storage = Storage(settings)
         self.preferences = Preferences(settings)
@@ -42,7 +48,7 @@ class JobStore:
         self._arriving: set[str] = set()
         self.callbacks = callbacks.Callbacks(self)
         self._resume()
-        queued = [r for r in self.records.values() if r["status"] == "queued"]
+        queued = [r for r in self.records.values() if r["status"] in ("queued", "translating")]
         self._queue.extend(r["id"] for r in sorted(queued, key=lambda r: r["queued_at"]))
 
     def _resume(self) -> None:
@@ -51,6 +57,11 @@ class JobStore:
             if record.get("callback") and not callbacks.is_valid(record["callback"]):
                 logger.error("Dropping the unreadable callback of job %s", record["id"])
                 record["callback"] = None
+            if not translation.is_valid(record.setdefault("translations", {})):
+                logger.error("Dropping the unreadable translations of job %s", record["id"])
+                record["translations"] = {}
+            if record["status"] == "completed" and self._pending(record):
+                self._resume_translation(record)
             if record["status"] not in RUNNING:
                 continue
             if record.get("restarts"):
@@ -60,6 +71,23 @@ class JobStore:
             else:
                 changes = {"status": "queued", "stage": "queued", "progress": 0, "restarts": 1}
             self.settle(record, **changes)
+
+    @staticmethod
+    def _pending(record: dict) -> str | None:
+        """The language a job is being translated to."""
+        found = (k for k, t in record["translations"].items() if t["status"] == "pending")
+        return next(found, None)
+
+    def _resume_translation(self, record: dict) -> None:
+        record["status"] = "translating"  # saved as completed
+        if record["stage"] == "queued":
+            return
+        if record.get("restarts"):
+            message = "The app stopped twice during this translation; ask for it again."
+            error = {"code": "interrupted", "message": message}
+            self.settle(record, **self.translated(record, status="failed", error=error))
+        else:
+            self.settle(record, status="translating", stage="queued", progress=0, restarts=1)
 
     # Lifecycle
 
@@ -129,6 +157,10 @@ class JobStore:
             job["queue_position"] = (
                 self._queue.index(record["id"]) + 1 if record["id"] in self._queue else None
             )
+            job["translations"] = {
+                language: {key: about.get(key) for key in TRANSLATION_KEYS}
+                for language, about in record["translations"].items()
+            }
             job["media"] = {
                 "kind": record["kind"],
                 "available": self.storage.media(record) is not None,
@@ -243,9 +275,12 @@ class JobStore:
     def cancel(self, job_id: str) -> dict:
         with self.lock:
             record = self._record(job_id)
-            if record["status"] not in ("queued", *RUNNING):
+            if record["status"] not in ACTIVE:
                 raise AppError("invalid_state", "Only unfinished jobs can be cancelled.", 409)
-            self._commit(record, status="cancelled", progress=None, finished_at=now())
+            if record["status"] == "translating":  # the transcript stays
+                self._commit(record, **self.translated(record, status="cancelled"))
+            else:
+                self._commit(record, status="cancelled", progress=None, finished_at=now())
             if self._running and self._running[0] == job_id:
                 self._running[1].set()
             if job_id in self._queue:
@@ -278,6 +313,58 @@ class JobStore:
             self.changed(record)
             self._wake.notify_all()
             return self.public(record)
+
+    def request_translation(self, job_id: str, language: str, replace_edited: bool) -> dict:
+        """Translate the transcript as it is now, without listening to the media again."""
+        with self.lock:
+            record = self._record(job_id)
+            if record["status"] != "completed":
+                raise AppError("invalid_state", "Wait for this job to end, then translate it.", 409)
+            if not record["timed"]:
+                message = "This transcript has no timing; transcribe the file again first."
+                raise AppError("not_timed", message, 409)
+            if language == translation.text_language(record):
+                raise AppError("invalid_language", "The transcript is already in it.", 422)
+            known = record["translations"].get(language, {})
+            if known.get("edited") and not replace_edited:
+                message = "Someone corrected this translation; send replace_edited to lose that."
+                raise AppError("translation_edited", message, 409)
+            self._check_queue()
+            self._commit(
+                record,
+                **self.translation_starts(record, translation.text_language(record), language),
+                stage="queued",
+                progress=0,
+                restarts=0,
+                queued_at=datetime.now(UTC).timestamp(),
+            )
+            self._queue.append(job_id)
+            self.changed(record)
+            self._wake.notify_all()
+            return self.public(record)
+
+    @staticmethod
+    def translation_starts(record: dict, source: str | None, target: str) -> dict:
+        about = {"ready": False, "stale": False, "edited": False}
+        about |= record["translations"].get(target, {})  # an earlier one stays until the end
+        about |= {
+            "status": "pending",
+            "error": None,
+            "model": translation.model_for(source, target),
+        }
+        translations = {**record["translations"], target: about}
+        return {"status": "translating", "translations": translations}
+
+    def translated(self, record: dict, **about) -> dict:
+        """What the end of a translation, good or bad, does to its job: it is completed again."""
+        language = self._pending(record)
+        about = {**record["translations"][language], **about}
+        return {
+            "status": "completed",
+            "stage": "done",
+            "progress": 100,
+            "translations": {**record["translations"], language: about},
+        }
 
     def delete(self, job_id: str) -> None:
         with self.lock:
@@ -365,6 +452,7 @@ class JobStore:
                 idle = not self._running and not self._queue
                 if idle and minutes and time.monotonic() - self._idle_since >= minutes * 60:
                     self.engine.unload()
+                    self.translator.unload()
         except Exception:
             logger.exception("Cleanup failed; it runs again in a minute")
 
@@ -374,6 +462,8 @@ class JobStore:
 
     def remove_model(self, model: str, remove) -> None:
         with self.lock:
+            if model in translation.MODELS:
+                return self._remove_translation_model(remove)
             needed = {
                 r["options"]["model"]
                 for r in self.records.values()
@@ -389,24 +479,63 @@ class JobStore:
                 self.engine.unload()
             remove()
 
+    def _remove_translation_model(self, remove) -> None:
+        # The language is only known after the transcription, so any job that translates counts.
+        if self._running or any(
+            r["status"] == "translating"
+            or (r["status"] in ACTIVE and r["options"].get("target_language"))
+            for r in self.records.values()
+        ):
+            raise AppError("model_in_use", "A job may need this model; wait for it to end.", 409)
+        self.translator.unload()
+        remove()
+
     # Transcripts
 
-    def transcript(self, job_id: str) -> dict:
+    def _version(self, record: dict, language: str | None) -> str | None:
+        """The language of a translation that can be read, or None for the transcript itself."""
+        if language is None or language == translation.text_language(record):
+            return None
+        about = record["translations"].get(language, {})
+        if about.get("ready"):
+            return language
+        waiting = about.get("status") == "pending" or (
+            record["status"] in ACTIVE and record["options"].get("target_language") == language
+        )
+        if waiting:
+            raise AppError("not_ready", "The translation is not ready yet.", 409)
+        raise AppError("not_translated", "This job has no translation to that language.", 404)
+
+    def transcript(self, job_id: str, language: str | None = None) -> dict:
         with self.lock:
             record = self._record(job_id)
-            if record["status"] != "completed":
+            version = self._version(record, language)
+            if record["status"] not in ("completed", "translating"):
                 raise AppError("not_ready", "The transcript is not ready yet.", 409)
-            return self.storage.transcript(record)
+            return self.storage.transcript(record, file_name("transcript", version))
 
-    def _write_transcript(self, record: dict, transcript: dict) -> dict:
-        self.storage.write_transcript(record["id"], transcript)
-        self._commit(record, segment_count=len(transcript["segments"]), edited=transcript["edited"])
+    def _write_transcript(self, record: dict, transcript: dict, version: str | None) -> dict:
+        translations = record["translations"]
+        if version and translations[version]["status"] == "pending":
+            message = "This translation is being made again; wait for it."
+            raise AppError("invalid_state", message, 409)
+        self.storage.write_transcript(record["id"], transcript, file_name("transcript", version))
+        edited = transcript["edited"]
+        if version:
+            about = {**translations[version], "edited": edited}
+            changes = {"translations": {**translations, version: about}}
+        else:
+            stale = {code: {**about, "stale": True} for code, about in translations.items()}
+            changes = {"translations": stale, "segment_count": len(transcript["segments"])}
+        self._commit(record, **changes, edited=edited or self.storage.edited(record))
         self.changed(record)
         return transcript
 
-    def save_transcript(self, job_id: str, revision: int, segments: list[dict]) -> dict:
+    def save_transcript(
+        self, job_id: str, revision: int, segments: list[dict], language: str | None = None
+    ) -> dict:
         with self.lock:
-            current = self.transcript(job_id)
+            current = self.transcript(job_id, language)
             if revision != current["revision"]:
                 raise AppError(
                     "revision_conflict", "The transcript changed elsewhere; reload it.", 409
@@ -417,9 +546,11 @@ class JobStore:
             subtitles.validate(segments, current["timed"])
             previous = {s["id"]: s for s in current["segments"]}
             saved = [self._merged(s, previous.get(s["id"])) for s in segments]
+            record = self.records[job_id]
             return self._write_transcript(
-                self.records[job_id],
+                record,
                 {**current, "revision": revision + 1, "edited": True, "segments": saved},
+                self._version(record, language),
             )
 
     @staticmethod
@@ -444,13 +575,14 @@ class JobStore:
             "words": words or [],
         }
 
-    def reset_transcript(self, job_id: str) -> dict:
+    def reset_transcript(self, job_id: str, language: str | None = None) -> dict:
         with self.lock:
-            current = self.transcript(job_id)
+            current = self.transcript(job_id, language)
             record = self.records[job_id]
-            original = self.storage.transcript(record, "original.json")
+            version = self._version(record, language)
+            original = self.storage.transcript(record, file_name("original", version))
             return self._write_transcript(
-                record, {**original, "revision": current["revision"] + 1, "edited": False}
+                record, {**original, "revision": current["revision"] + 1, "edited": False}, version
             )
 
     # Worker

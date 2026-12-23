@@ -44,9 +44,10 @@ export async function api(path, { method = "GET", json } = {}) {
   return body;
 }
 
-export const exportUrl = (id, format) => `${BASE}/jobs/${id}/export?format=${format}`;
-export async function exportText(id) {
-  const response = await fetch(exportUrl(id, "txt")).catch(() => { throw new ApiError("offline", OFFLINE); });
+export const exportUrl = (id, format, language) => `${BASE}/jobs/${id}/export?format=${format}${language ? `&language=${language}` : ""}`;
+export const transcriptPath = (id, language, action = "") => `/jobs/${id}/transcript${action}${language ? `?language=${language}` : ""}`;
+export async function exportText(id, language) {
+  const response = await fetch(exportUrl(id, "txt", language)).catch(() => { throw new ApiError("offline", OFFLINE); });
   if (!response.ok) throw toError(response.status, await response.json().catch(() => null));
   return response.text();
 }

@@ -34,5 +34,6 @@
 <symbol id="set-start" viewBox="0 0 20 20"><path d="M4.5 3v14M17 10H8M11.5 6.5 8 10l3.5 3.5"/></symbol>
 <symbol id="set-end" viewBox="0 0 20 20"><path d="M15.5 3v14M3 10h9M8.5 6.5 12 10l-3.5 3.5"/></symbol>
 <symbol id="chevron" viewBox="0 0 20 20"><path d="m5 7.5 5 5 5-5"/></symbol>
+<symbol id="translate" viewBox="0 0 20 20"><path d="M2.5 5h8.5M6.5 3v2M9 5c-.6 3-2.8 5.6-6 7M4.3 7.5c1 2 2.7 3.5 4.7 4.3M10.5 17l3.5-8 3.5 8M11.8 14.5h4.4"/></symbol>
 <symbol id="copy" viewBox="0 0 20 20"><path d="M7 7h10v10H7zM13 7V3H3v10h4"/></symbol>
 </svg>

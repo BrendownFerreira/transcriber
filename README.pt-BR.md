@@ -33,7 +33,8 @@ Quando a transcrição terminar, o texto abre, pronto para copiar ou salvar em T
 
 - **Transcrever arquivos:** entrevistas, aulas, reuniões, podcasts e vídeos. Adicione vários e eles são processados um após o outro.
 - **Transcrever links:** cole um vídeo do YouTube ou de outro site compatível com o yt-dlp.
-- **Escolher como:** defina o idioma e o modelo, ou traduza a fala para o inglês.
+- **Escolher como:** defina o idioma e o modelo.
+- **Traduzir:** receba o texto e as legendas em outro idioma, sem perder o original. De inglês para português do Brasil, usa um modelo pequeno (227 MB); os outros pares usam um maior (2,8 GB). Cada um é baixado no primeiro uso.
 - **Usar o texto:** leia em parágrafos, copie ou exporte em TXT para um documento e em JSON para scripts.
 - **Corrigir enquanto ouve:** cada linha toca a partir do seu ponto na gravação. Corrija um nome no texto inteiro e restaure o original se precisar.
 - **Fazer legendas:** exporte em SRT ou VTT. Divida, junte e ajuste os tempos das linhas, e refaça as quebras para o YouTube ou Shorts/Reels.
@@ -77,7 +78,7 @@ Ainda não há pacote no PyPI nem imagem de contêiner publicada.
 | | |
 | --- | --- |
 | Mídias e transcrições | `.transcriber` na sua pasta de usuário, ou `storage/` no repositório clonado. A página **System** mostra o local exato. |
-| Modelos do Whisper | `.cache/huggingface` na sua pasta de usuário. Outras ferramentas de IA podem usar a mesma pasta. |
+| Modelos do Whisper e de tradução | `.cache/huggingface` na sua pasta de usuário. Outras ferramentas de IA podem usar a mesma pasta. |
 | Atualizar | Baixe o programa de novo, rode `pipx install --force git+https://github.com/BrendownFerreira/transcriber` ou use `git pull` e `docker compose up -d --build` |
 | Remover | Apague o programa ou rode `pipx uninstall transcriber`. Depois, apague as pastas acima se não quiser mais o conteúdo delas |
 
@@ -108,6 +109,8 @@ Quando o campo `status` indicar `completed`, baixe o texto. Use `srt`, `vtt` ou 
 ```sh
 curl --fail "$api/jobs/$id/export?format=txt" -o clip.txt
 ```
+
+Para legendas em outro idioma, acrescente `-F 'target_language=pt'` ao envio e `&language=pt` ao download.
 
 Para usar a partir de outro sistema, com aviso quando o texto ficar pronto, veja [Transcriber as a service](docs/features/service.md) (em inglês). O [contrato da API](docs/features/transcription.md) mostra como importar links, trabalhar com revisões e acompanhar eventos via WebSocket.
 
@@ -172,4 +175,4 @@ Veja em [CONTRIBUTING.md](CONTRIBUTING.md) como preparar o ambiente e executar a
 
 ## Licença
 
-[MIT](LICENSE)
+[MIT](LICENSE). Os modelos são baixados dos autores e têm licenças próprias. A tradução usa o [OPUS-MT](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-pt), da Universidade de Helsinque (CC BY 4.0), e o [MADLAD-400](https://huggingface.co/google/madlad400-3b-mt), do Google (Apache 2.0), convertidos para o CTranslate2.

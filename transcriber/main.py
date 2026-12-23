@@ -18,7 +18,7 @@ from .core.errors import AppError
 from .core.security import SecurityMiddleware, error_body
 from .routers import events, jobs, pages, preferences, session, system, transcripts
 from .services import engine as engines
-from .services import media
+from .services import media, translation
 from .services.jobs import JobStore
 
 HTTP_MESSAGES = {
@@ -60,7 +60,9 @@ def on_invalid_request(request: Request, exc: RequestValidationError):
     return error_response(request, 422, "invalid_request", message)
 
 
-def create_app(settings: Settings | None = None, *, engine=None, downloader=None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, *, engine=None, downloader=None, translator=None
+) -> FastAPI:
     if settings is None:
         load_dotenv(find_dotenv(usecwd=True))
         settings = Settings.from_env()
@@ -71,6 +73,7 @@ def create_app(settings: Settings | None = None, *, engine=None, downloader=None
         settings,
         engine or engines.create_engine(settings.engine, settings.device),
         downloader or media.download,
+        translator or translation.Translator(settings.device),
     )
     store.listeners.append(hub.publish)
 

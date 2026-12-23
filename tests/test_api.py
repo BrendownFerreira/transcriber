@@ -312,7 +312,7 @@ def test_system(api):
     assert set(body) == {
         "version", "device", "device_name", "engine", "engines", "models", "default_model",
         "languages", "max_upload_mb",
-        "storage", "queue", "key_required",
+        "storage", "queue", "key_required", "translation",
     }  # fmt: skip
     assert body["default_model"] == "base" and body["max_upload_mb"] == 4096
     assert set(body["models"][0]) == {"id", "label", "size_mb", "downloaded"}

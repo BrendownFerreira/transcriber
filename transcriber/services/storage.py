@@ -18,6 +18,7 @@ from ..core.errors import AppError
 logger = logging.getLogger(__name__)
 
 RUNNING = ("downloading", "transcribing")
+ACTIVE = ("queued", *RUNNING, "translating")
 JOB_ID = re.compile(r"[0-9a-f]{32}")
 
 
@@ -80,6 +81,7 @@ def new_record(job_id: str, title: str, source: dict, options: dict) -> dict:
         "error": None,
         "keep": False,
         "edited": False,
+        "translations": {},
         "queued_at": datetime.now(UTC).timestamp(),
     }
 
@@ -208,6 +210,9 @@ class Storage:
     def save(self, record: dict) -> None:
         folder = self.folder(record["id"])
         folder.mkdir(parents=True, exist_ok=True)
+        if record["status"] == "translating":
+            # The transcript is ready, and a version without translations must see it so.
+            record = {**record, "status": "completed"}
         write_json(folder / "job.json", record)
 
     def media(self, record: dict) -> Path | None:
@@ -225,11 +230,10 @@ class Storage:
         raise AppError("not_ready", "The transcript is not ready yet.", 409)
 
     def edited(self, record: dict) -> bool:
-        """Whether someone corrected the text; in doubt, yes."""
-        if not (self.folder(record["id"]) / "transcript.json").exists():
-            return False
+        """Whether someone corrected the text or a translation; in doubt, yes."""
         try:
-            return bool(self.transcript(record)["edited"])
+            files = self.folder(record["id"]).glob("transcript*.json")
+            return any(read_json(file)["edited"] for file in files)
         except (OSError, ValueError, KeyError, TypeError):
             return True
 

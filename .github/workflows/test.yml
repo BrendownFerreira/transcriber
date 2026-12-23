@@ -59,6 +59,7 @@ jobs:
       - name: Check /health
         run: curl --fail --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:8000/health
       - run: docker exec -i transcriber python - < tests/smoke/decode_audio.py
+      - run: docker exec -i transcriber python - < tests/smoke/translate.py
       - name: Send from another container, with the key, and be called back
         run: |
           docker rm -f transcriber

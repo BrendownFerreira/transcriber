@@ -68,6 +68,34 @@ class FakeEngine:
             self.active -= 1
 
 
+class FakeTranslator:
+    """Answers with the text in capitals."""
+
+    def __init__(self):
+        self.gate = threading.Event()
+        self.gate.set()
+        self.started = threading.Event()
+        self.error = None
+        self.loaded = None
+        self.models = []
+
+    def load(self, model):
+        self.loaded = model
+        self.models.append(model)
+
+    def unload(self):
+        self.loaded = None
+
+    def translate(self, texts, target, progress):
+        progress(0.5)
+        self.started.set()
+        while not self.gate.wait(0.01):
+            progress(0.5)
+        if self.error:
+            raise self.error
+        return [f"{target.upper()} {text.upper()}" for text in texts]
+
+
 class FakeDownloader:
     def __init__(self):
         self.calls = []
@@ -94,7 +122,8 @@ def wait_for(predicate, timeout=5.0):
 
 
 class Api:
-    def __init__(self, client, app, engine, downloader, settings):
+    def __init__(self, client, app, engine, downloader, settings, translator):
+        self.translator = translator
         self.client, self.app, self.engine = client, app, engine
         self.downloader, self.settings = downloader, settings
 
@@ -119,7 +148,9 @@ class Api:
 @pytest.fixture(scope="session", autouse=True)
 def no_heavy_imports():
     yield
-    loaded = {"torch", "whisper", "ctranslate2", "faster_whisper"} & set(sys.modules)
+    loaded = {"torch", "whisper", "ctranslate2", "faster_whisper", "sentencepiece"} & set(
+        sys.modules
+    )
     assert not loaded, f"the suite imported {loaded}"
 
 
@@ -160,14 +191,16 @@ def make_api(tmp_path, templates):
             client.app.state.store.stop()
         settings = Settings(storage_dir=tmp_path / "storage", templates_dir=templates, **overrides)
         engine, downloader = engine or FakeEngine(), FakeDownloader()
-        app = create_app(settings, engine=engine, downloader=downloader)
+        translator = FakeTranslator()
+        app = create_app(settings, engine=engine, downloader=downloader, translator=translator)
         client = TestClient(app, base_url="http://localhost")
         client.__enter__()
         clients.append((client, engine))
-        return Api(client, app, engine, downloader, settings)
+        return Api(client, app, engine, downloader, settings, translator)
 
     yield make
     for client, engine in clients:
+        client.app.state.store.translator.gate.set()
         if isinstance(engine, FakeEngine):
             engine.gate.set()
         client.__exit__(None, None, None)

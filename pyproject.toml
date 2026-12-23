@@ -31,6 +31,8 @@ dependencies = [
     "faster-whisper>=1.1",
     # PyAV 19 removed an argument that faster-whisper 1.2.1 still passes.
     "av>=11,<19",
+    # Splits the text for the translation models.
+    "sentencepiece>=0.2.1",
     "yt-dlp[default]>=2026.3.17",
 ]
 
