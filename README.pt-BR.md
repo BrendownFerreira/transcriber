@@ -64,12 +64,13 @@ O mecanismo padrão dispensa a instalação do FFmpeg e do PyTorch.
 | pipx | `pipx install git+https://github.com/BrendownFerreira/transcriber` | `transcriber` |
 | pipx + NVIDIA | `pipx install "transcriber[gpu] @ git+https://github.com/BrendownFerreira/transcriber"` | `transcriber` |
 | Código-fonte (ambiente virtual) | `pip install -e ".[dev]"` | `transcriber` |
-| Docker | `docker compose up -d` | [localhost:8000](http://localhost:8000) |
+| Docker, imagem pronta | `docker run -d --name transcriber -p 127.0.0.1:8000:8000 -v transcriber-data:/data -v transcriber-models:/models ghcr.io/brendownferreira/transcriber:latest` | [localhost:8000](http://localhost:8000) |
+| Docker, pelo código | `docker compose up -d` | [localhost:8000](http://localhost:8000) |
 | Docker + NVIDIA | `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build` | [localhost:8000](http://localhost:8000) |
 
 O programa para Windows é gerado de novo a cada mudança na `main`, usa a CPU e já traz o Deno para links do YouTube.
 Reserve cerca de 2 GB para as bibliotecas da NVIDIA. O Docker com placa de vídeo também precisa do NVIDIA Container Toolkit. O Compose cria a imagem localmente e mantém dados e modelos em volumes separados.
-Ainda não há pacote no PyPI nem imagem de contêiner publicada.
+Ainda não há pacote no PyPI.
 
 **Vai atualizar?** O pacote `app`, o `install.py` e as rotas antigas foram removidos. Confira o [histórico de alterações](CHANGELOG.md).
 

@@ -64,12 +64,13 @@ The default engine needs neither a separate FFmpeg installation nor PyTorch.
 | pipx | `pipx install git+https://github.com/BrendownFerreira/transcriber` | `transcriber` |
 | pipx + NVIDIA | `pipx install "transcriber[gpu] @ git+https://github.com/BrendownFerreira/transcriber"` | `transcriber` |
 | Source (virtual environment) | `pip install -e ".[dev]"` | `transcriber` |
-| Docker | `docker compose up -d` | [localhost:8000](http://localhost:8000) |
+| Docker, ready image | `docker run -d --name transcriber -p 127.0.0.1:8000:8000 -v transcriber-data:/data -v transcriber-models:/models ghcr.io/brendownferreira/transcriber:latest` | [localhost:8000](http://localhost:8000) |
+| Docker, from source | `docker compose up -d` | [localhost:8000](http://localhost:8000) |
 | Docker + NVIDIA | `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build` | [localhost:8000](http://localhost:8000) |
 
 The Windows program is rebuilt on every change to `main`, runs on the CPU and brings Deno for YouTube links.
 Allow about 2 GB for NVIDIA libraries. Docker with a GPU also needs the NVIDIA Container Toolkit. Compose builds locally and keeps data and models in separate volumes.
-There is no PyPI release or published container image yet.
+There is no PyPI release yet.
 
 **Upgrading?** The `app` package, `install.py` and old routes are gone. See the [changelog](CHANGELOG.md).
 
