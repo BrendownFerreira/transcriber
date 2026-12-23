@@ -5,7 +5,7 @@ from transcriber.core.errors import AppError
 SHAPE = {
     "id", "title", "source", "status", "progress", "stage", "queue_position", "options",
     "language", "duration", "media", "timed", "segment_count", "created_at", "finished_at",
-    "error",
+    "error", "keep", "media_expires_at", "expires_at",
 }  # fmt: skip
 
 

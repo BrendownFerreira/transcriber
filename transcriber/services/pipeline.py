@@ -148,5 +148,6 @@ def finish(store: JobStore, job_id: str, token: threading.Event, result: dict) -
             duration=None if duration is None else round(duration, 3),
             kind=result.get("kind") or record["kind"],
             segment_count=len(transcript["segments"]),
+            edited=False,
             finished_at=now(),
         )

@@ -32,6 +32,7 @@ class FakeEngine:
         self.gate.set()
         self.started = threading.Event()
         self.error = None
+        self.loaded = None
         self.seen = []
         self.active = 0
         self.peak = 0
@@ -40,7 +41,10 @@ class FakeEngine:
         return "cpu", "Fake CPU"
 
     def load(self, model):
-        pass
+        self.loaded = model
+
+    def unload(self):
+        self.loaded = None
 
     def transcribe(self, path, language, task, progress):
         self.active += 1

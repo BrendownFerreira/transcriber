@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icon.html" import icon %}
 {% set page = "system" %}
 {% block title %}System - Transcriber{% endblock %}
 {% block content %}
@@ -11,10 +12,25 @@
         <h2 id="machine-title">This computer</h2>
         <dl class="facts" id="facts"><dt class="skeleton"></dt><dd class="skeleton"></dd></dl>
       </section>
+      <section aria-labelledby="cleanup-title">
+        <h2 id="cleanup-title">Storage and cleanup</h2>
+        <form class="settings" id="settings" aria-busy="true">
+          {% for name, label in (("media_days", "Audio and video"), ("job_days", "Whole job, with the text"), ("model_idle_minutes", "Model in memory"), ("default_model", "Default model")) %}
+          <div class="field">
+            <label for="{{ name }}">{{ label }}</label>
+            <select class="input" id="{{ name }}" name="{{ name }}" aria-describedby="{{ name }}-hint" disabled></select>
+            <p class="hint" id="{{ name }}-hint"></p>
+          </div>
+          {% endfor %}
+        </form>
+        <div id="settings-problem"></div>
+        <p class="hint">A new rule counts from today, so it removes nothing at once. Text you corrected and jobs marked Keep are never removed by a rule.</p>
+        <button class="btn" type="button" id="clean">{{ icon("trash") }}Clean now</button>
+      </section>
       <section aria-labelledby="models-title">
-        <h2 id="models-title">Models</h2>
+        <h2 id="models-title" tabindex="-1">Models</h2>
         <table class="table">
-          <thead><tr><th scope="col">Model</th><th scope="col">Size</th><th scope="col">State</th></tr></thead>
+          <thead><tr><th scope="col">Model</th><th scope="col">Size</th><th scope="col">State</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
           <tbody id="models"></tbody>
         </table>
         <p class="hint">A model downloads the first time a job uses it. After that it works offline.</p>
@@ -31,5 +47,29 @@
     </section>
   </div>
 </div>
+<dialog id="clean-dialog" aria-labelledby="clean-title">
+  <form method="dialog">
+    <h2 id="clean-title">Clean now</h2>
+    <div class="field">
+      <label for="clean-what">Remove</label>
+      <select class="input" id="clean-what">
+        <option value="media_days">Audio and video, keep the text</option>
+        <option value="job_days">Whole jobs, with the text</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="clean-age">Finished</label>
+      <select class="input" id="clean-age">
+        <option value="90">More than 90 days ago</option>
+        <option value="30" selected>More than 30 days ago</option>
+        <option value="7">More than 7 days ago</option>
+        <option value="0">At any time</option>
+      </select>
+    </div>
+    <p id="clean-preview" role="status"></p>
+    <p class="hint">Text you corrected and jobs marked Keep stay. This cannot be undone.</p>
+    <div class="dialog-actions"><button class="btn" value="">Cancel</button><button class="btn btn-danger" type="button" id="clean-go" disabled>Remove</button></div>
+  </form>
+</dialog>
 {% endblock %}
 {% block scripts %}<script type="module" src="/static/js/system.js?v={{ version }}"></script>{% endblock %}

@@ -122,6 +122,9 @@ Se quiser alterar os padrões, copie [`.env.example`](.env.example) para `.env` 
 | `TRANSCRIPTION_DEVICE` | `auto` | `auto`, `cuda`, `cpu` |
 | `ENGINE` | `faster-whisper` | Para usar o openai-whisper, instale o extra `openai` e defina `ENGINE=openai` |
 | `MAX_UPLOAD_MB` | `4096` | Limite de envio em MB |
+| `KEEP_MEDIA_DAYS` | `forever` | Dias para guardar áudio e vídeo; `0` remove quando o texto fica pronto |
+| `KEEP_JOB_DAYS` | `forever` | Dias para guardar o trabalho inteiro, com o texto |
+| `MODEL_IDLE_MINUTES` | `10` | Minutos sem trabalho até o modelo sair da memória; `0` mantém carregado |
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` | Nomes de host separados por vírgulas |
 
 ## Perguntas frequentes

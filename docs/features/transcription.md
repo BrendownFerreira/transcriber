@@ -75,6 +75,9 @@ Storage: `STORAGE_DIR/jobs/<id>/` holds `job.json`, `transcript.json`, `original
   "media": {"kind": "audio|video", "available": true},
   "timed": true,
   "segment_count": 12,
+  "keep": false,                       // true: no cleanup rule removes it
+  "media_expires_at": null,            // when a rule removes the media, null if none does
+  "expires_at": null,                  // same, for the whole job
   "created_at": "2026-12-21T22:00:00Z",
   "finished_at": null,
   "error": null                        // {"code": "...", "message": "..."}
@@ -87,11 +90,11 @@ Storage: `STORAGE_DIR/jobs/<id>/` holds `job.json`, `transcript.json`, `original
 
 | Method and path | Body / query | Answer |
 |---|---|---|
-| `POST /jobs` | multipart `file` + `language`, `model`, `task` | 202 Job |
-| `POST /jobs/url` | JSON `{url, language, model, task}` | 202 Job (the download happens inside the job) |
+| `POST /jobs` | multipart `file` + `language`, `model`, `task`, `media_days`, `job_days` | 202 Job |
+| `POST /jobs/url` | JSON `{url, language, model, task, media_days, job_days}` | 202 Job (the download happens inside the job) |
 | `GET /jobs` | `q`, `status`, `limit` (50, max 200), `offset` | `{items, total}` newest first |
 | `GET /jobs/{id}` | | Job |
-| `PATCH /jobs/{id}` | `{title}` | Job |
+| `PATCH /jobs/{id}` | `{title, keep}`, at least one | Job |
 | `POST /jobs/{id}/cancel`, `/retry` | | Job, 409 when the state does not allow it |
 | `DELETE /jobs/{id}` | | 204; cancels first if running |
 | `GET /jobs/{id}/transcript` | | Transcript |
@@ -101,21 +104,43 @@ Storage: `STORAGE_DIR/jobs/<id>/` holds `job.json`, `transcript.json`, `original
 | `GET /jobs/{id}/export` | `format=srt\|vtt\|txt\|json` | attachment; 409 `not_timed` for srt/vtt of an untimed job |
 | `GET /jobs/{id}/media` | supports `Range` | the media file |
 | `GET /system` | | `{version, device, device_name, engine, engines, models: [{id, label, size_mb, downloaded}], default_model, languages: [{code, name}], max_upload_mb, storage: {path, used_bytes, free_bytes}}`; `device` is null for a moment while the engine is first loaded |
+| `GET /settings` | | `{values: {default_model, media_days, job_days, model_idle_minutes}, locked: [names set by the environment]}` |
+| `PATCH /settings` | any of those values | the same as `GET`; 409 `setting_locked` |
+| `POST /cleanup` | `{media_days, job_days, dry_run}`, ages in days, `dry_run` is true unless sent | `{jobs, media, bytes, dry_run}` |
+| `DELETE /models/{id}` | | 204; 404 when it is not downloaded, 409 `model_in_use` while a job needs it |
 | `WS /events` | | `{"type": "job", "job": Job}` or `{"type": "deleted", "id": "..."}` |
 
 Errors always look like `{"error": {"code": "snake_case", "message": "one English sentence that says what to do"}}`.
 
 `PUT` rules: `0 <= start < end`, starts in ascending order, overlap allowed (the editor warns), at most 20,000 segments. Times are rounded to 3 decimals before they are checked. `words` are kept while they spell the segment text, spaces aside; otherwise that segment loses them.
 
+## Cleanup
+
+By default nothing is removed. Two rules can change that, in the System page, in `PATCH /settings` or by environment variable. A value from the environment wins and shows as locked; then comes what was saved in `STORAGE_DIR/settings.json`, then the default. See the [decision](../decisions/2026-12-23-cleanup-rules.md).
+
+| Rule | Values | Removes |
+|---|---|---|
+| `media_days` | `forever`, `0` (when the job finishes) or 1 to 3650 | the media; the text stays |
+| `job_days` | `forever` or 1 to 3650 | the whole job, with the text |
+
+- Days count from the end of the job, or from the moment the rule changed if that is later. Turning a rule on removes nothing at once, and `0` applies only to jobs that finish afterwards.
+- `media_days` and `job_days` sent with a job replace the rules for that job.
+- A job with `keep` is never removed by a rule. A corrected transcript is not either, but its media follows the media rule.
+- With `media_days` at `0`, a failed or cancelled job keeps its media for 24 hours, so it can be retried.
+- Waiting and running jobs, and transcripts from older versions, are never touched.
+- `POST /cleanup` is a one-time order: it uses the ages in the request instead of the rules, with the same protections. Call it first without `dry_run` to see what would go.
+
+Rules run at start, after each job and every minute. A file in use on Windows waits for the next pass. The model leaves memory after `model_idle_minutes` without jobs (10; `0` keeps it loaded).
+
 ## Pages
 
 | Path | Screen |
 |---|---|
-| `/` | New transcription (file or link, options) and the live queue |
-| `/library` | All jobs: search, status filter, rename, delete, export |
+| `/` | New transcription (file or link, options, what to do with the media) and the live queue |
+| `/library` | All jobs: search, status filter, rename, keep, delete, export, removal dates |
 | `/jobs/{id}` | Progress while running; the text when completed, with copy and export; failure with retry |
 | `/jobs/{id}?view=editor` | Editor for corrections and subtitles; transcripts without times show the text instead |
-| `/system` | Device, engine, models, storage, keyboard shortcuts, API link |
+| `/system` | Device, engine, models and their removal, storage, cleanup rules, clean now with a preview, keyboard shortcuts, API link |
 | errors | 404 and 500 pages in the same system |
 
 `/history` redirects to `/library`. The server passes only `job_id` and `version` to templates; pages read data from the API.
@@ -148,4 +173,4 @@ The workflow opens the finished program and transcribes a sound with it before a
 
 ## Rollback
 
-The older `storage/transcriptions` files are never changed, so going back to the previous commit keeps them readable.
+The older `storage/transcriptions` files are never changed, so going back to the previous commit keeps them readable. That version also opens the jobs of this one, but it ignores `settings.json` and `keep`: nothing is removed by it.

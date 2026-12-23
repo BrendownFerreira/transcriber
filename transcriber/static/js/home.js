@@ -137,6 +137,12 @@ for (const control of [language, translate, $("#models")]) {
   });
 }
 
+// Not remembered, so that one choice to remove never applies to the next files.
+function mediaRule() {
+  const { value } = $("#after");
+  return value === "" ? {} : { media_days: value === "0" ? 0 : value };
+}
+
 // ---- submit ----
 
 form.addEventListener("submit", async (e) => {
@@ -154,10 +160,11 @@ form.addEventListener("submit", async (e) => {
   const button = $("#go button");
   button.disabled = true;
   try {
-    const job = file ? await sendFile() : await api("/jobs/url", { method: "POST", json: { url: link, ...options() } });
+    const job = file ? await sendFile() : await api("/jobs/url", { method: "POST", json: { url: link, ...options(), ...mediaRule() } });
     file = null;
     setFile(null);
     url.value = "";
+    $("#after").value = "";
     put(job);
     toast("Added to the queue");
   } catch (error) {
@@ -170,6 +177,7 @@ form.addEventListener("submit", async (e) => {
 async function sendFile() {
   const data = new FormData();
   for (const [key, value] of Object.entries(options())) if (value) data.append(key, value);
+  for (const [key, value] of Object.entries(mediaRule())) data.append(key, value);
   data.append("file", file);
   const bar = $("#upload-bar");
   let announced = 0;

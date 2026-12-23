@@ -7,12 +7,13 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
+from ..core.config import FOREVER, MAX_DAYS
 from ..core.errors import AppError
 from ..services import engine as engines
 from ..services.jobs import JobStore
 from ..services.media import check_url, media_extension, media_kind
 from ..services.storage import new_record
-from .deps import model_ids, store
+from .deps import JobDays, MediaDays, model_ids, store
 from .uploads import receive_upload
 
 router = APIRouter()
@@ -33,6 +34,21 @@ def job_options(jobs: JobStore, language: str | None, model: str | None, task: s
     return {"language": language, "model": model, "task": task}
 
 
+def form_days(name: str, text: str | None, least: int) -> int | str | None:
+    if text in (None, "", FOREVER):
+        return text or None
+    if not (text.isascii() and text.isdigit() and least <= int(text[:6]) <= MAX_DAYS):
+        message = f"Use forever or a number from {least} to {MAX_DAYS} for {name}."
+        raise AppError("invalid_request", message, 422)
+    return int(text)
+
+
+def retention(media_days: int | str | None, job_days: int | str | None) -> dict:
+    """The rules this job brings; the ones it leaves out follow the settings."""
+    given = {"media_days": media_days, "job_days": job_days}
+    return {"retention": {name: days for name, days in given.items() if days is not None}}
+
+
 UPLOAD_SCHEMA = {
     "requestBody": {
         "required": True,
@@ -46,6 +62,8 @@ UPLOAD_SCHEMA = {
                         "language": {"type": "string"},
                         "model": {"type": "string"},
                         "task": {"type": "string", "enum": ["transcribe", "translate"]},
+                        "media_days": {"type": "string", "description": "0 to 3650, or forever"},
+                        "job_days": {"type": "string", "description": "1 to 3650, or forever"},
                     },
                 }
             }
@@ -64,13 +82,17 @@ async def create_from_file(request: Request, jobs: JobStore = Depends(store)):
         options = job_options(
             jobs, upload.field("language"), upload.field("model"), upload.field("task")
         )
+        kept = retention(
+            form_days("media_days", upload.field("media_days"), 0),
+            form_days("job_days", upload.field("job_days"), 1),
+        )
         name = upload.filename.replace("\\", "/").rsplit("/", 1)[-1]
         name = "".join(c for c in name if c.isprintable()).strip()
         ext = media_extension(name)
         stem = name.rsplit(".", 1)[0] if "." in name.strip(".") else name
         title = stem[:200] or "Untitled"
         record = new_record(job_id, title, {"type": "upload", "url": None}, options)
-        record.update(media_file=f"media.{ext}", kind=media_kind(ext))
+        record.update(media_file=f"media.{ext}", kind=media_kind(ext), **kept)
         upload.path.replace(folder / record["media_file"])
         return await asyncio.to_thread(jobs.add, record)
     except BaseException:
@@ -84,6 +106,8 @@ class UrlJob(BaseModel):
     language: str | None = None
     model: str | None = None
     task: str | None = None
+    media_days: MediaDays | None = None
+    job_days: JobDays | None = None
 
 
 @router.post("/jobs/url", status_code=202)
@@ -91,6 +115,7 @@ def create_from_url(body: UrlJob, jobs: JobStore = Depends(store)):
     url = check_url(body.url)
     options = job_options(jobs, body.language, body.model, body.task)
     record = new_record(jobs.storage.new_id(), url, {"type": "url", "url": url}, options)
+    record.update(retention(body.media_days, body.job_days))
     return jobs.add(record)
 
 
@@ -110,16 +135,22 @@ def get_job(job_id: str, jobs: JobStore = Depends(store)):
     return jobs.get(job_id)
 
 
-class Title(BaseModel):
-    title: str
+class JobUpdate(BaseModel):
+    title: str | None = None
+    keep: bool | None = None
 
 
 @router.patch("/jobs/{job_id}")
-def rename_job(job_id: str, body: Title, jobs: JobStore = Depends(store)):
-    title = "".join(c for c in body.title if c.isprintable()).strip()
-    if not 1 <= len(title) <= 200:
-        raise AppError("invalid_title", "Use a title of 1 to 200 characters.", 422)
-    return jobs.rename(job_id, title)
+def update_job(job_id: str, body: JobUpdate, jobs: JobStore = Depends(store)):
+    changes = body.model_dump(exclude_none=True)
+    if not changes:
+        raise AppError("invalid_request", "Send a title or keep.", 422)
+    if "title" in changes:
+        title = "".join(c for c in body.title if c.isprintable()).strip()
+        if not 1 <= len(title) <= 200:
+            raise AppError("invalid_title", "Use a title of 1 to 200 characters.", 422)
+        changes["title"] = title
+    return jobs.edit(job_id, **changes)
 
 
 @router.post("/jobs/{job_id}/cancel")

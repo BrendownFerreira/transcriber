@@ -122,6 +122,9 @@ Optionally copy [`.env.example`](.env.example) to `.env` in the directory where 
 | `TRANSCRIPTION_DEVICE` | `auto` | `auto`, `cuda`, `cpu` |
 | `ENGINE` | `faster-whisper` | For openai-whisper, install the `openai` extra and set `ENGINE=openai` |
 | `MAX_UPLOAD_MB` | `4096` | Upload limit in MB |
+| `KEEP_MEDIA_DAYS` | `forever` | Days to keep audio and video; `0` removes them when the text is ready |
+| `KEEP_JOB_DAYS` | `forever` | Days to keep the whole job, with the text |
+| `MODEL_IDLE_MINUTES` | `10` | Minutes without jobs until the model leaves memory; `0` keeps it loaded |
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` | Comma-separated host names |
 
 ## FAQ

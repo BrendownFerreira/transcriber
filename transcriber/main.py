@@ -16,7 +16,7 @@ from . import __version__
 from .core.config import Settings
 from .core.errors import AppError
 from .core.security import SecurityMiddleware, error_body
-from .routers import events, jobs, pages, system, transcripts
+from .routers import events, jobs, pages, preferences, system, transcripts
 from .services import engine as engines
 from .services import media
 from .services.jobs import JobStore
@@ -107,7 +107,7 @@ def create_app(settings: Settings | None = None, *, engine=None, downloader=None
         on_error=error_response,
     )
     app.mount("/static", StaticFiles(directory=settings.static_dir, check_dir=False), name="static")
-    for part in (jobs, transcripts, system, events):
+    for part in (jobs, transcripts, system, preferences, events):
         app.include_router(part.router, prefix="/api/v1")
     app.include_router(pages.router)
 

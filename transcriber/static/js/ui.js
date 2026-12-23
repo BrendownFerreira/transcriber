@@ -59,6 +59,21 @@ export const modelSize = (model) => (model.size_mb ? formatBytes(model.size_mb *
 export const formatDate = (iso) =>
   new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
+const day = (iso) => {
+  const date = new Date(iso);
+  return date <= Date.now() ? "soon" : `on ${date.toLocaleDateString("en-GB", { dateStyle: "medium" })}`;
+};
+
+// What the cleanup rules will do to a job, in words. Empty when it stays.
+export function expiryText(job) {
+  if (job.keep) return "kept until you delete it";
+  const { media_expires_at: media, expires_at: all } = job;
+  if (all && (!media || all <= media)) return `removed ${day(all)}`;
+  return [media && `media removed ${day(media)}`, all && `everything removed ${day(all)}`].filter(Boolean).join(", ");
+}
+
+export const setKeep = (job, keep) => api(`/jobs/${job.id}`, { method: "PATCH", json: { keep } });
+
 export const plural = (n, word) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 
 const names = new Intl.DisplayNames(["en"], { type: "language" });

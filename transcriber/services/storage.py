@@ -71,6 +71,8 @@ def new_record(job_id: str, title: str, source: dict, options: dict) -> dict:
         "created_at": created,
         "finished_at": None,
         "error": None,
+        "keep": False,
+        "edited": False,
         "queued_at": datetime.now(UTC).timestamp(),
     }
 
@@ -135,6 +137,10 @@ class Storage:
                     deleted.add(folder.name)
                     continue
                 records[record["id"]] = record
+                for unfinished in folder.glob("*.tmp"):
+                    unfinished.unlink(missing_ok=True)
+                if "edited" not in record:  # saved by an older version
+                    record["edited"] = self.edited(record)
             except (OSError, ValueError, KeyError):
                 logger.error("Skipping unreadable job %s", folder.name, exc_info=True)
 
@@ -213,6 +219,19 @@ class Storage:
         if record.get("legacy_file"):
             return self._legacy_transcript(record)
         raise AppError("not_ready", "The transcript is not ready yet.", 409)
+
+    def edited(self, record: dict) -> bool:
+        """Whether someone corrected the text; in doubt, yes."""
+        if not (self.folder(record["id"]) / "transcript.json").exists():
+            return False
+        try:
+            return bool(self.transcript(record)["edited"])
+        except (OSError, ValueError, KeyError):
+            return True
+
+    def size(self, record: dict) -> int:
+        folder = self.folder(record["id"])
+        return sum(file.stat().st_size for file in folder.glob("*") if file.is_file())
 
     def write_transcript(
         self, job_id: str, transcript: dict, name: str = "transcript.json"

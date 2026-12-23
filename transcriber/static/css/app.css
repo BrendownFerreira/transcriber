@@ -359,6 +359,9 @@ dialog form, .dialog-body { display: grid; gap: 1rem; }
 .system > div { display: grid; gap: 2.5rem; }
 .system h2 { margin-bottom: 0.75rem; }
 .system .prose h2 { margin-bottom: 0; }
+.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1.25rem; }
+.settings ~ .hint { margin: 1rem 0; }
+.storage-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
 .table, .keys { width: 100%; border-collapse: collapse; }
 .table th, .table td, .keys th, .keys td { padding: 0.5rem 0.75rem 0.5rem 0; text-align: start; border-top: 1px solid var(--border); vertical-align: top; }
 .table thead th, .keys thead th { border-top: 0; color: var(--muted); font-weight: 600; font-size: 0.875rem; }

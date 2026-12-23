@@ -1,6 +1,6 @@
 import { api, exportText, watch } from "./api.js";
 import {
-  $, announce, confirmCancel, confirmDelete, el, errorLine, exportLinks, formatDuration, isActive, knowModels, languageName, modelSize, showProgress,
+  $, announce, confirmCancel, confirmDelete, el, errorLine, expiryText, exportLinks, formatDuration, isActive, knowModels, languageName, modelSize, setKeep, showProgress,
   statusText, toast, wireMenu,
 } from "./ui.js";
 
@@ -39,6 +39,7 @@ function facts() {
     Translation: options.task === "translate" ? "To English" : null,
     Duration: job.duration ? formatDuration(job.duration) : null,
     Link: source.url,
+    Storage: expiryText(job) || null,
   };
   for (const dl of document.querySelectorAll("[data-facts]")) {
     dl.replaceChildren(...Object.entries(list).filter(([, value]) => value)
@@ -129,8 +130,28 @@ $("#text-copy").addEventListener("click", async () => {
 });
 wireMenu($("#text-export"), $("#text-export-menu"));
 
+function storage() {
+  const text = expiryText(job);
+  $("#text-expiry").textContent = text && `${text[0].toUpperCase()}${text.slice(1)}.`;
+  const button = $("#keep");
+  button.hidden = job.source.type === "legacy" || !text;
+  button.textContent = job.keep ? "Stop keeping" : "Keep it";
+}
+$("#keep").addEventListener("click", async ({ currentTarget }) => {
+  currentTarget.disabled = true;
+  try {
+    update(await setKeep(job, !job.keep));
+    announce($("#text-expiry").textContent || "The cleanup rules apply to it again");
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    currentTarget.disabled = false;
+  }
+});
+
 function update(next) {
   job = next;
+  storage();
   for (const title of document.querySelectorAll("[data-title]")) title.textContent = job.title;
   if (opened) return;
   facts();

@@ -1,6 +1,6 @@
 # Plano: o Transcriber como ferramenta e como serviço local
 
-**Estado:** aprovado em 2026-12-22. Em andamento: fase 1.
+**Estado:** aprovado em 2026-12-22. Fases 1 e 2 prontas (a 2 está em [Cleanup](../features/transcription.md#cleanup)). Em andamento: fase 3.
 
 Documento de trabalho, em português. Quando uma fase termina, o que vale dela passa para as páginas em inglês que cuidam do assunto. No fim da última fase, este arquivo é apagado.
 

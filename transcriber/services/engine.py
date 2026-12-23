@@ -6,10 +6,12 @@ An engine offers `load(model)` and
 """
 
 import ctypes
+import gc
 import importlib.util
 import logging
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import threading
@@ -166,6 +168,13 @@ class Engine:
                 self._model = self._create(model, "cpu")
             self._key = model
 
+    def unload(self) -> None:
+        with self._lock:
+            if self._model is not None:
+                logger.info("Releasing %s from memory", self._key)
+                self._model = self._key = None
+                gc.collect()
+
     def _create(self, model: str, device: str):
         raise NotImplementedError
 
@@ -231,6 +240,11 @@ class OpenAIWhisperEngine(Engine):
         import whisper
 
         return whisper.load_model(model, device=device)
+
+    def unload(self) -> None:
+        super().unload()
+        if "torch" in sys.modules:
+            sys.modules["torch"].cuda.empty_cache()
 
     def load(self, model: str) -> None:
         if not all(importlib.util.find_spec(name) for name in ("whisper", "torch")):
@@ -300,12 +314,23 @@ def installed_engines() -> list[str]:
     return [name for name, module in modules.items() if importlib.util.find_spec(module)]
 
 
-def is_downloaded(engine: str, model: str) -> bool:
+def _model_path(engine: str, model: str) -> Path:
     if engine == "openai-whisper":
         cache_home = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
-        return (cache_home / "whisper" / f"{model}.pt").is_file()
+        return cache_home / "whisper" / f"{model}.pt"
     from huggingface_hub.constants import HF_HUB_CACHE
 
     owner = "mobiuslabsgmbh" if model == "large-v3-turbo" else "Systran"
-    folder = Path(HF_HUB_CACHE) / f"models--{owner}--faster-whisper-{model}"
-    return any(folder.glob("snapshots/*/model.bin"))
+    return Path(HF_HUB_CACHE) / f"models--{owner}--faster-whisper-{model}"
+
+
+def is_downloaded(engine: str, model: str) -> bool:
+    path = _model_path(engine, model)
+    return path.is_file() or any(path.glob("snapshots/*/model.bin"))
+
+
+def remove_download(engine: str, model: str) -> None:
+    if model not in MODELS or not is_downloaded(engine, model):
+        raise AppError("not_found", "This model is not downloaded.", 404)
+    path = _model_path(engine, model)
+    path.unlink() if path.is_file() else shutil.rmtree(path)

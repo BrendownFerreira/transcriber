@@ -12,6 +12,7 @@ This file is a map. The explanations are in [docs](docs/README.md); read only wh
 |---|---|
 | Jobs, the API, pages, the editor or exports | [transcription.md](docs/features/transcription.md) |
 | An engine or a model | [faster-whisper by default](docs/decisions/2026-12-21-faster-whisper-default.md) |
+| What is removed, or a setting | [Cleanup rules](docs/decisions/2026-12-23-cleanup-rules.md) |
 | Supported systems | [Linux and Windows](docs/decisions/2026-12-23-linux-and-windows.md) |
 | Python versions or dependencies | [Python versions](docs/decisions/2026-12-22-python-versions.md) |
 | `Transcriber.exe`, workflows or a release | [Windows program](docs/decisions/2026-12-22-windows-program.md) and [development.md](docs/development.md) |
@@ -38,6 +39,8 @@ This file is a map. The explanations are in [docs](docs/README.md); read only wh
 | `transcriber/services/jobs.py` | The queue, the single worker and what can be done to a job |
 | `transcriber/services/pipeline.py` | The steps of one job: download, transcribe, save |
 | `transcriber/services/storage.py` | Job folders, safe writes, the storage lock and legacy transcripts |
+| `transcriber/services/cleanup.py` | When a job or its media may be removed; no input or output |
+| `transcriber/services/preferences.py` | Settings changed while the app runs, and which value wins |
 | `transcriber/services/engine.py` | faster-whisper (default) and openai-whisper (extra) |
 | `transcriber/services/media.py` | yt-dlp downloads and the private address guard |
 | `transcriber/services/subtitles.py` | Text and subtitle export, reflow; no input or output |

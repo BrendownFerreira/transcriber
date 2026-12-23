@@ -31,6 +31,9 @@ uses [Semantic Versioning](https://semver.org/).
 - A job queue with cancel, retry and recovery after a restart.
 - Choice of language, model and translation per job.
 - Media is kept after transcription, so it can be played while editing.
+- Optional cleanup of media and jobs by age, off by default, on the System page and in the API. A job can be kept, or bring its own rule.
+- Default model changed on the System page, and downloaded models removed there.
+- The model leaves memory after 10 minutes without jobs. Set `MODEL_IDLE_MINUTES=0` to keep it loaded.
 - `Transcriber.exe` for Windows, which needs no Python. It is rebuilt on every commit to `main` that passes the tests.
 - Docker Compose files, including one for NVIDIA GPUs, and a workflow that publishes a container image for each version tag.
 - `LICENSE` file (MIT).

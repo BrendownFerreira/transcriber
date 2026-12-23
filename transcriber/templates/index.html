@@ -54,6 +54,15 @@
         <p class="hint" id="translate-hint">Off: the text stays in the spoken language.</p>
       </div>
     </div>
+    <div class="field">
+      <label for="after">Media after it finishes</label>
+      <select class="input" id="after" form="new-job" aria-describedby="after-hint">
+        <option value="">Follow the cleanup settings</option>
+        <option value="forever">Keep it</option>
+        <option value="0">Remove it, keep the text</option>
+      </select>
+      <p class="hint" id="after-hint">The media is needed to listen while you correct the text.</p>
+    </div>
     <fieldset>
       <legend class="label">Model</legend>
       <p class="hint">Bigger models make fewer mistakes and take longer.</p>

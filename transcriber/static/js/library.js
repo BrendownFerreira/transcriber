@@ -1,7 +1,7 @@
 import { api, watch } from "./api.js";
 import {
-  $, confirmDelete, el, errorLine, exportLinks, formatDate, formatDuration, icon, isActive, knowModels, languageName, plural, renameInline,
-  statusLabel, syncRows, toast, wireMenu,
+  $, confirmDelete, el, errorLine, expiryText, exportLinks, formatDate, formatDuration, icon, isActive, knowModels, languageName, plural, renameInline,
+  setKeep, statusLabel, syncRows, toast, wireMenu,
 } from "./ui.js";
 
 const PAGE = 50;
@@ -43,6 +43,7 @@ function facts(job) {
     job.options.task === "translate" && "translated to English",
     job.source.type === "legacy" && "from an older version, text only",
     job.status === "failed" && job.error?.message,
+    expiryText(job),
   ].filter(Boolean).join(", ");
 }
 
@@ -50,7 +51,7 @@ function row(job) {
   const title = el("a", { href: `/jobs/${job.id}`, dir: "auto" }, job.title);
   const more = el("div", { class: "menu", popover: true });
   const moreButton = el("button", { class: "btn btn-quiet btn-icon", type: "button", "aria-label": `More for ${job.title}`, title: "More" }, icon("more"));
-  more.append(
+  more.append(...[
     el("button", {
       type: "button",
       onclick: () => {
@@ -62,7 +63,19 @@ function row(job) {
         });
       },
     }, icon("pencil"), "Rename"),
-    el("button", { type: "button", onclick: () => removeJob(job) }, icon("trash"), "Delete"));
+    job.source.type === "legacy" ? null : el("button", {
+      type: "button",
+      onclick: async () => {
+        try {
+          replace(await setKeep(job, !job.keep));
+          toast(job.keep ? "The cleanup rules apply to it again" : "Kept until you delete it");
+        } catch (error) {
+          toast(error.message);
+        }
+      },
+    }, icon(job.keep ? "restore" : "check"), job.keep ? "Stop keeping" : "Keep"),
+    el("button", { type: "button", onclick: () => removeJob(job) }, icon("trash"), "Delete"),
+  ].filter(Boolean));
   wireMenu(moreButton, more);
 
   const actions = el("div", { class: "job-actions" });
@@ -107,7 +120,7 @@ function replace(job) {
 // Progress changes only words, and an open menu or a rename must survive any update.
 function patchRow(node, job) {
   const before = node.job;
-  if (before.status === job.status && before.title === job.title) {
+  if (before.status === job.status && before.title === job.title && before.keep === job.keep) {
     node.querySelector(".status").replaceWith(statusLabel(job));
     node.querySelector(".job-main .hint").textContent = facts(job);
     node.job = job;

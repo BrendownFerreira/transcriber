@@ -2,16 +2,20 @@
 
 import logging
 import threading
+import time
 from collections import deque
 from datetime import UTC, datetime
 from pathlib import Path
 
 from ..core.config import Settings
 from ..core.errors import AppError, Cancelled
-from . import pipeline, subtitles
+from . import cleanup, pipeline, subtitles
+from .preferences import Preferences
 from .storage import RUNNING, Storage, now
 
 logger = logging.getLogger(__name__)
+
+TICK = 60
 
 
 class JobStore:
@@ -20,6 +24,7 @@ class JobStore:
         self.engine = engine
         self.downloader = downloader
         self.storage = Storage(settings)
+        self.preferences = Preferences(settings)
         self.records = self.storage.load()
         self.listeners: list = []
         self.lock = threading.RLock()
@@ -28,6 +33,8 @@ class JobStore:
         self._running: tuple[str, threading.Event] | None = None
         self._stopping = False
         self._thread: threading.Thread | None = None
+        self._closed = threading.Event()
+        self._idle_since = time.monotonic()
         queued = [r for r in self.records.values() if r["status"] == "queued"]
         self._queue.extend(r["id"] for r in sorted(queued, key=lambda r: r["queued_at"]))
 
@@ -38,10 +45,13 @@ class JobStore:
         self.storage.open()
         self._thread = threading.Thread(target=self._work, name="transcriber", daemon=True)
         self._thread.start()
+        self._closed.clear()
+        threading.Thread(target=self._tend, name="cleanup", daemon=True).start()
 
     def stop(self) -> None:
         with self.lock:
             self._stopping = True
+            self._closed.set()
             if self._running:
                 self._running[1].set()  # leaves the status on disk, so restart sees it
             self._wake.notify_all()
@@ -81,7 +91,17 @@ class JobStore:
                 "kind": record["kind"],
                 "available": self.storage.media(record) is not None,
             }
+            media_at, job_at = self._expiry(record)
+            job["keep"] = record.get("keep", False)
+            job["media_expires_at"] = (
+                now(media_at) if media_at is not None and job["media"]["available"] else None
+            )
+            job["expires_at"] = None if job_at is None else now(job_at)
             return job
+
+    def _expiry(self, record: dict) -> tuple[float | None, float | None]:
+        rule = self.preferences.rule
+        return cleanup.expiry(record, rule("media_days"), rule("job_days"))
 
     # Operations
 
@@ -124,10 +144,10 @@ class JobStore:
             self._wake.notify_all()
             return self.public(record)
 
-    def rename(self, job_id: str, title: str) -> dict:
+    def edit(self, job_id: str, **changes) -> dict:
         with self.lock:
             record = self._record(job_id)
-            self._commit(record, title=title)
+            self._commit(record, **changes)
             self.changed(record)
             return self.public(record)
 
@@ -170,15 +190,87 @@ class JobStore:
 
     def delete(self, job_id: str) -> None:
         with self.lock:
-            record = self._record(job_id)
+            self._record(job_id)
             if self._running and self._running[0] == job_id:
                 self._running[1].set()
             if job_id in self._queue:
                 self._queue.remove(job_id)
-            del self.records[job_id]
-            self.storage.remove(record)
-            self._emit({"type": "deleted", "id": job_id})
+            self._forget(job_id)
             self._queue_moved()
+
+    def _forget(self, job_id: str) -> None:
+        self.storage.remove(self.records.pop(job_id))
+        self._emit({"type": "deleted", "id": job_id})
+
+    # Cleanup
+
+    def clean(self, media_days: int | str, job_days: int | str, dry_run: bool) -> dict:
+        """Remove now what is older than this, whatever the saved rules say."""
+        moment = time.time()
+        with self.lock:
+            return self._clean(
+                lambda r: cleanup.expiry(
+                    {**r, "retention": None}, (media_days, 0), (job_days, 0), grace=False
+                ),
+                moment,
+                dry_run,
+            )
+
+    def _clean(self, expiry, moment: float, dry_run: bool = False) -> dict:
+        found = {"jobs": 0, "media": 0, "bytes": 0}
+        for record in list(self.records.values()):
+            media_at, job_at = expiry(record)
+            if job_at is not None and job_at <= moment and not self.storage.edited(record):
+                found["jobs"] += 1
+                found["bytes"] += self.storage.size(record)
+                if not dry_run:
+                    self._forget(record["id"])
+            elif media_at is not None and media_at <= moment:
+                media = self.storage.media(record)
+                if media is None:
+                    continue
+                size = media.stat().st_size
+                if not dry_run:
+                    self.storage.remove_media(record["id"])
+                    if media.exists():
+                        continue  # in use on Windows; the next pass tries again
+                    self.changed(record)
+                found["media"] += 1
+                found["bytes"] += size
+        return found
+
+    def _tend(self) -> None:
+        while True:
+            self._tidy()
+            if self._closed.wait(TICK):
+                return
+
+    def _tidy(self) -> None:
+        try:
+            with self.lock:
+                if self._stopping:
+                    return
+                self._clean(self._expiry, time.time())
+                self.storage.remove_leftovers()
+                minutes = self.settings.model_idle_minutes
+                idle = not self._running and not self._queue
+                if idle and minutes and time.monotonic() - self._idle_since >= minutes * 60:
+                    self.engine.unload()
+        except Exception:
+            logger.exception("Cleanup failed; it runs again in a minute")
+
+    def update_preferences(self, changes: dict) -> dict:
+        with self.lock:
+            return self.preferences.update(changes)
+
+    def remove_model(self, model: str, remove) -> None:
+        with self.lock:
+            unfinished = [r for r in self.records.values() if r["status"] in ("queued", *RUNNING)]
+            if any(r["options"]["model"] == model for r in unfinished):
+                raise AppError("model_in_use", "A job needs this model; wait for it to end.", 409)
+            if not self._running:
+                self.engine.unload()
+            remove()
 
     # Transcripts
 
@@ -191,7 +283,7 @@ class JobStore:
 
     def _write_transcript(self, record: dict, transcript: dict) -> dict:
         self.storage.write_transcript(record["id"], transcript)
-        self._commit(record, segment_count=len(transcript["segments"]))
+        self._commit(record, segment_count=len(transcript["segments"]), edited=transcript["edited"])
         self.changed(record)
         return transcript
 
@@ -263,9 +355,10 @@ class JobStore:
             finally:
                 with self.lock:
                     self._running = None
+                    self._idle_since = time.monotonic()
                     if job_id not in self.records:
                         self.storage.discard(job_id)
-                    self.storage.remove_leftovers()
+                self._tidy()
 
     def update(self, job_id: str, token: threading.Event, save: bool = True, **changes) -> None:
         """Apply worker changes unless the run was cancelled or the job deleted."""

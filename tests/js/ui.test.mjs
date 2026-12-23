@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { expiryText } from "../../transcriber/static/js/ui.js";
+
+const job = (extra) => ({ keep: false, media_expires_at: null, expires_at: null, ...extra });
+
+test("a job without a date says nothing", () => {
+  assert.equal(expiryText(job()), "");
+});
+
+test("a kept job says so", () => {
+  assert.equal(expiryText(job({ keep: true })), "kept until you delete it");
+});
+
+test("the media and the job have their own dates", () => {
+  const text = expiryText(job({ media_expires_at: "2199-01-02T12:00:00Z", expires_at: "2199-02-03T12:00:00Z" }));
+  assert.equal(text, "media removed on 2 Jan 2199, everything removed on 3 Feb 2199");
+});
+
+test("a job that leaves first hides the date of its media", () => {
+  const text = expiryText(job({ media_expires_at: "2199-02-03T12:00:00Z", expires_at: "2199-01-02T12:00:00Z" }));
+  assert.equal(text, "removed on 2 Jan 2199");
+});
+
+test("a date that passed is soon", () => {
+  assert.equal(expiryText(job({ media_expires_at: "2020-01-01T00:00:00Z" })), "media removed soon");
+});
